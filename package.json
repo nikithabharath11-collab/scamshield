@@ -1,0 +1,13 @@
+{
+  "name": "scamshield",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ScamShield — check suspicious SMS/WhatsApp/links for scams (Hindi + English). AWS: API Gateway + Lambda + DynamoDB + S3/CloudFront.",
+  "scripts": {
+    "sync": "cp backend/src/detector.js backend/src/sample-reports.js backend/src/stats.js frontend/",
+    "test": "node --test backend/tests/*.test.js",
+    "dev": "node scripts/dev-server.js",
+    "deploy": "bash scripts/deploy.sh"
+  },
+  "license": "MIT"
+}
