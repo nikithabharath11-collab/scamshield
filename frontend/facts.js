@@ -1,0 +1,9 @@
+// Verified facts shown in the app (all from official government sources; checked 29 Nov 2026).
+window.FACTS = [
+  { big: "₹22,845 Cr", en: "lost by Indians to cyber fraud in 2024 (₹7,465 Cr in 2023)", hi: "2024 में भारतीयों ने साइबर ठगी में गँवाए (2023 में ₹7,465 करोड़)", src: "MHA / I4C, Lok Sabha Q.344, 22 Jul 2025", url: "https://sansad.in/getFile/lsapps/loksabhaquestions/annex/185/AU344_PAfnK3.pdf" },
+  { big: "36.4 lakh", en: "financial-fraud incidents reported on NCRP + CFCFRMS in 2024", hi: "2024 में NCRP + CFCFRMS पर दर्ज वित्तीय ठगी घटनाएँ", src: "MHA / I4C, Lok Sabha, 22 Jul 2025", url: "https://www.business-standard.com/india-news/citizens-lost-over-22-845-crore-to-cyber-criminals-in-2024-govt-tells-ls-125072200883_1.html" },
+  { big: "1.24 lakh", en: "'digital arrest' incidents in 2024, ₹1,935 Cr defrauded", hi: "2024 में 'डिजिटल अरेस्ट' घटनाएँ, ₹1,935 करोड़ की ठगी", src: "MHA, Rajya Sabha Q.1505, 12 Mar 2025", url: "https://www.pib.gov.in/PressReleseDetailm.aspx?PRID=2077948" },
+  { big: "72.6%", en: "of 1,01,928 cybercrime FIRs in 2024 had fraud as the motive", hi: "2024 के 1,01,928 साइबर अपराध मामलों में मकसद ठगी था", src: "NCRB, Crime in India 2024", url: "https://www.thehindu.com/news/national/rise-in-cybercrime-but-overall-crime-rate-dropped-in-2024-says-latest-ncrb-report/article70948292.ece" },
+  { big: "₹5,489 Cr", en: "saved in 17.82 lakh complaints through quick reporting (1930 / CFCFRMS)", hi: "जल्दी रिपोर्ट (1930 / CFCFRMS) से 17.82 लाख शिकायतों में बचाए गए", src: "MHA / I4C, Lok Sabha, 22 Jul 2025", url: "https://sansad.in/getFile/lsapps/loksabhaquestions/annex/185/AU344_PAfnK3.pdf" },
+  { big: "39.4 lakh", en: "mobile connections cut after 7.7 lakh citizen reports on Sanchar Saathi", hi: "संचार साथी पर 7.7 लाख नागरिक रिपोर्ट के बाद मोबाइल कनेक्शन काटे गए", src: "DoT / PIB, 5 Feb 2026", url: "https://www.pib.gov.in/PressReleseDetailm.aspx?PRID=2223779" },
+];

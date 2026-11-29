@@ -1,0 +1,227 @@
+/* ScamShield UI — vanilla JS, hash router, no build step. */
+(function () {
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let lang = localStorage.getItem("ss_lang") || "en";
+  const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k;
+  const CITIES = ["Bengaluru", "Hyderabad", "Delhi", "Mumbai", "Pune", "Chennai", "Kolkata", "Jaipur", "Lucknow", "Patna", "Ahmedabad", "Kochi", "Indore", "Bhubaneswar", "Guwahati"];
+  const CHANNELS = ["sms", "whatsapp", "call", "link", "email", "other"];
+
+  const state = { text: "", result: null, busy: false, reportOpen: false, reportMsg: "", stats: null, ai: "" };
+
+  /* ---------- Check screen ---------- */
+  function verdictCard(r) {
+    const v = r.verdict;
+    const icon = v === "scam" ? "🚨" : v === "suspicious" ? "⚠️" : "✅";
+    return `
+    <section class="result v-${v}" aria-live="polite">
+      <div class="verdict-head">
+        <span class="v-icon">${icon}</span>
+        <div><h2>${esc(t("v_" + v))}</h2><p>${esc(t("vs_" + v))}</p></div>
+      </div>
+      <div class="meter" role="meter" aria-valuenow="${r.score}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(t("riskScore"))}">
+        <div class="meter-fill" style="width:${Math.max(4, r.score)}%"></div>
+      </div>
+      <p class="meter-label">${esc(t("riskScore"))}: <b>${r.score}/100</b>${r.scamType ? ` · ${esc(t("t_" + r.scamType))}` : ""}</p>
+      ${r.signals.length ? `<h3>${esc(t("why"))}</h3>
+      <ul class="signals">${r.signals.map((s) => `<li><span class="w">+${s.weight}</span><div>${esc(lang === "hi" ? s.hi : s.en)}${s.match ? `<q>${esc(s.match)}</q>` : ""}</div></li>`).join("")}</ul>` : ""}
+      <h3>${esc(t("whatNow"))}</h3>
+      <ol class="advice">${r.advice.map((a) => `<li>${esc(a[lang] || a.en)}</li>`).join("")}</ol>
+      <div class="actions">
+        ${v !== "safe" ? `<button class="btn btn-danger" id="openReport">🚩 ${esc(t("reportBtn"))}</button>` : ""}
+        <button class="btn btn-wa" id="shareResult">💬 ${esc(t("warnFamily"))}</button>
+        ${(window.SS_CONFIG || {}).explainEnabled ? `<button class="btn btn-ghost" id="aiBtn">✨ ${esc(t("explainMore"))}</button>` : ""}
+      </div>
+      ${state.ai ? `<div class="ai-box">${esc(state.ai).replace(/\n/g, "<br>")}<small>${esc(t("aiNote"))}</small></div>` : ""}
+      <p class="where">${r.where === "cloud" ? "☁️ " + esc(t("checkedCloud")) : "📱 " + esc(t("checkedDevice"))} · engine ${esc(r.engine)}</p>
+      ${state.reportOpen ? reportForm(r) : ""}
+      ${state.reportMsg ? `<p class="ok-msg">✅ ${esc(state.reportMsg)}</p>` : ""}
+    </section>`;
+  }
+
+  function reportForm(r) {
+    const types = Detector.SCAM_TYPES;
+    const saved = localStorage.getItem("ss_city") || "Bengaluru";
+    return `<form class="report" id="reportForm">
+      <h3>🚩 ${esc(t("reportTitle"))}</h3><p class="muted">${esc(t("reportSub"))}</p>
+      <label>${esc(t("type"))}<select name="type">${types.map((x) => `<option value="${x}" ${x === r.scamType ? "selected" : ""}>${esc(t("t_" + x))}</option>`).join("")}</select></label>
+      <label>${esc(t("city"))}<input name="city" list="cityList" value="${esc(saved)}" maxlength="40" required/>
+        <datalist id="cityList">${CITIES.map((c) => `<option value="${c}">`).join("")}</datalist></label>
+      <label>${esc(t("channel"))}<select name="channel">${CHANNELS.map((c) => `<option value="${c}">${esc(t("ch_" + c))}</option>`).join("")}</select></label>
+      <button class="btn btn-danger block" type="submit">${esc(t("submit"))}</button>
+    </form>`;
+  }
+
+  function viewCheck() {
+    return `
+    <section class="hero">
+      <h1>🛡️ ${esc(t("heroTitle"))}</h1>
+      <p class="lead">${esc(t("heroSub"))}</p>
+      <div class="input-card">
+        <textarea id="msg" rows="5" maxlength="4000" placeholder="${esc(t("placeholder"))}" aria-label="${esc(t("placeholder"))}">${esc(state.text)}</textarea>
+        <div class="input-row">
+          <button class="btn btn-ghost sm" id="pasteBtn" type="button">📋 ${esc(t("paste"))}</button>
+          <button class="btn btn-ghost sm" id="clearBtn" type="button">${esc(t("clear"))}</button>
+          <button class="btn btn-primary" id="checkBtn" type="button" ${state.busy ? "disabled" : ""}>${esc(state.busy ? t("checking") : t("check"))} →</button>
+        </div>
+      </div>
+      <p class="muted small">${esc(t("tryExample"))}</p>
+      <div class="chips">${Object.keys(EXAMPLES).map((k) => `<button class="chip-btn" data-ex="${k}">${esc(t(k))}</button>`).join("")}</div>
+    </section>
+    ${state.result ? verdictCard(state.result) : ""}
+    <section class="rules"><h3>🟢 ${esc(t("rulesTitle"))}</h3><ol>${["r1", "r2", "r3", "r4", "r5"].map((k) => `<li>${esc(t(k))}</li>`).join("")}</ol></section>
+    <a class="sos" href="tel:1930">📞 ${esc(t("helpCall"))} — ${esc(lang === "hi" ? "पैसे गए? तुरंत कॉल करें" : "lost money? call now")}</a>
+    <p class="disclaimer">${esc(t("disclaimer"))}</p>`;
+  }
+
+  /* ---------- Trends / scam map ---------- */
+  const INDIA = [[68.2,23.7],[70.1,22.3],[70.0,20.9],[72.8,19.0],[73.4,16.0],[74.8,12.9],[76.3,9.5],[77.5,8.1],[78.2,8.9],[79.8,10.3],[80.3,13.1],[80.1,15.5],[82.3,16.6],[84.8,19.3],[86.9,20.8],[87.9,21.7],[88.9,21.6],[88.7,24.3],[88.1,24.9],[88.4,25.6],[89.8,25.9],[92.4,25.1],[91.7,24.0],[92.3,23.0],[92.6,21.9],[93.3,23.9],[94.2,23.9],[94.6,25.6],[95.2,26.6],[97.2,27.8],[96.6,28.8],[95.4,29.1],[94.2,29.3],[92.5,27.9],[91.6,27.8],[89.8,26.7],[88.8,27.4],[88.2,28.1],[88.0,26.5],[86.0,26.6],[84.0,27.4],[81.0,28.9],[80.1,28.8],[79.0,30.5],[78.8,31.2],[78.4,32.6],[79.5,33.0],[78.0,35.5],[77.0,35.6],[75.0,36.9],[74.5,37.0],[73.7,34.4],[74.4,32.8],[74.6,31.0],[73.9,29.9],[72.0,28.1],[70.3,27.9],[69.5,26.6],[70.0,25.4],[68.8,24.3]];
+  const P = (lon, lat) => [((lon - 67.5) * 10).toFixed(1), ((37.8 - lat) * 10).toFixed(1)];
+
+  function mapSvg(cities) {
+    const max = Math.max(1, ...cities.map((c) => c.count));
+    const poly = INDIA.map(([a, b]) => P(a, b).join(",")).join(" ");
+    const bubbles = cities.filter((c) => CITY_COORDS[c.city]).map((c) => {
+      const [x, y] = P(CITY_COORDS[c.city].lon, CITY_COORDS[c.city].lat);
+      const r = 5 + 13 * Math.sqrt(c.count / max);
+      return `<g class="city"><circle cx="${x}" cy="${y}" r="${r.toFixed(1)}" class="${c.real ? "b-real" : "b-sample"}"><title>${esc(c.city)}: ${c.count}</title></circle>
+        ${c.count >= 3 || c.real ? `<text x="${x}" y="${(y - r - 2).toFixed(1)}" text-anchor="middle">${esc(c.city)} ${c.count}</text>` : ""}</g>`;
+    }).join("");
+    return `<svg viewBox="0 0 310 310" class="map" role="img" aria-label="Scam reports by city"><polygon points="${poly}" class="india"/>${bubbles}</svg>`;
+  }
+
+  function viewTrends() {
+    const s = state.stats;
+    if (!s) { Api.stats().then((x) => { state.stats = x; render(); }); return `<p class="muted center">…</p>`; }
+    const maxT = Math.max(1, ...s.byType.map((x) => x.count));
+    const maxD = Math.max(1, ...s.daily.map((x) => x.count));
+    return `
+    <section>
+      <h2 class="page-title">🗺️ ${esc(t("trendsTitle"))}</h2>
+      <p class="muted">${esc(t("trendsSub"))}</p>
+      <p class="sample-note">🧪 ${esc(t("sampleNote"))}</p>
+      <div class="kpis"><div><b>${s.total}</b><span>${esc(t("reportsTotal"))}</span></div><div class="k-real"><b>${s.real}</b><span>${esc(t("realReports"))}</span></div><div class="k-sample"><b>${s.sample}</b><span>${esc(t("sampleReports"))}</span></div></div>
+      <div class="card">${mapSvg(s.byCity)}</div>
+      <div class="card"><h3>${esc(t("topScams"))}</h3>
+        ${s.byType.map((x) => `<div class="hbar"><span>${esc(t("t_" + x.type))}</span><div><i style="width:${(x.count / maxT) * 100}%"></i></div><b>${x.count}</b></div>`).join("")}
+      </div>
+      <div class="card"><h3>${esc(t("last14"))}</h3>
+        <div class="spark">${s.daily.map((d) => `<i title="${d.date}: ${d.count}" style="height:${8 + (d.count / maxD) * 72}px"></i>`).join("")}</div>
+      </div>
+      <div class="card"><h3>${esc(t("byCity"))}</h3>
+        <table class="tbl"><tbody>${s.byCity.map((c) => `<tr><td>${esc(c.city)}</td><td>${esc(t("t_" + c.topType))}</td><td><b>${c.count}</b>${c.real ? ` <span class="tag-real">${c.real} ${esc(t("realReports"))}</span>` : ""}</td></tr>`).join("")}</tbody></table>
+      </div>
+      <div class="card"><h3>${esc(t("recent"))}</h3>
+        <ul class="recent">${s.recent.map((r) => `<li><span>${esc(t("t_" + r.type))}</span><small>${esc(r.city)} · ${esc(t("ch_" + r.channel))} · ${new Date(r.createdAt).toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}</small>${r.sample ? `<em class="tag-sample">${esc(t("sample"))}</em>` : `<em class="tag-real">${esc(t("realReports"))}</em>`}</li>`).join("")}</ul>
+      </div>
+      <p class="where">${s.where === "cloud" ? "☁️ " + esc(t("online")) : "📱 " + esc(t("offline"))}</p>
+    </section>`;
+  }
+
+  /* ---------- Family mode ---------- */
+  const waLink = (text) => "https://wa.me/?text=" + encodeURIComponent(text);
+  function viewFamily() {
+    return `
+    <section>
+      <h2 class="page-title">👨‍👩‍👧 ${esc(t("familyTitle"))}</h2>
+      <p class="muted">${esc(t("familySub"))}</p>
+      ${FAMILY_CARDS.map((c, i) => `
+        <article class="card share-card">
+          <div class="share-head"><span class="big-ico">${c.icon}</span><h3>${esc(t("t_" + c.type))}</h3></div>
+          <pre class="share-text">${esc(c.text)}</pre>
+          <div class="actions">
+            <a class="btn btn-wa" href="${waLink(c.text + "\n— via ScamShield")}" target="_blank" rel="noopener">💬 ${esc(t("shareWA"))}</a>
+            <button class="btn btn-ghost" data-copy="${i}">📋 ${esc(t("copy"))}</button>
+          </div>
+        </article>`).join("")}
+    </section>`;
+  }
+
+  /* ---------- Help ---------- */
+  function viewHelp() {
+    return `
+    <section>
+      <h2 class="page-title">🆘 ${esc(t("helpTitle"))}</h2>
+      <a class="help-item urgent" href="tel:1930"><b>📞 ${esc(t("helpCall"))}</b><span>${esc(t("helpCallSub"))}</span></a>
+      <a class="help-item" href="https://cybercrime.gov.in" target="_blank" rel="noopener"><b>🌐 ${esc(t("helpPortal"))}</b><span>${esc(t("helpPortalSub"))}</span></a>
+      <a class="help-item" href="https://sancharsaathi.gov.in/sfc/" target="_blank" rel="noopener"><b>👁️ ${esc(t("helpChakshu"))}</b><span>${esc(t("helpChakshuSub"))}</span></a>
+      <div class="help-item"><b>🏦 ${esc(t("helpBank"))}</b><span>${esc(t("helpBankSub"))}</span></div>
+      <h3 class="section-title">📊 ${esc(t("factsTitle"))}</h3>
+      <div class="facts">${FACTS.map((f) => `<div class="fact"><b>${esc(f.big)}</b><span>${esc(f[lang] || f.en)}</span><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.src)}</a></div>`).join("")}</div>
+      <p class="disclaimer">${esc(t("disclaimer"))}</p>
+    </section>`;
+  }
+
+  /* ---------- render ---------- */
+  function shareTextFor(r) {
+    const v = t("v_" + r.verdict);
+    const reasons = r.signals.slice(0, 3).map((s) => "• " + (lang === "hi" ? s.hi : s.en)).join("\n");
+    return `🛡️ ScamShield: "${v}" (${r.score}/100)\n${reasons}\n\n${lang === "hi" ? "OTP/PIN कभी न बताएं। पैसे गए? 1930 पर कॉल करें / cybercrime.gov.in" : "Never share OTP/PIN. Lost money? Call 1930 / cybercrime.gov.in"}`;
+  }
+
+  function render() {
+    const route = location.hash.replace(/^#\/?/, "").split("/")[0] || "check";
+    const app = $("#app");
+    app.innerHTML = route === "trends" ? viewTrends() : route === "family" ? viewFamily() : route === "help" ? viewHelp() : viewCheck();
+    document.querySelectorAll(".bottomnav a").forEach((a) => a.classList.toggle("active", a.dataset.route === route));
+    document.documentElement.lang = lang;
+    document.querySelectorAll("[data-i18n]").forEach((el) => (el.textContent = t(el.dataset.i18n)));
+    $("#langBtn").textContent = t("lang");
+    const chip = $("#syncChip");
+    chip.textContent = Api.online ? "☁️ " + t("online") : "📱 " + t("offline");
+    chip.className = "chip " + (Api.online ? "chip-ok" : "chip-muted");
+  }
+
+  async function runCheck() {
+    const text = ($("#msg") || {}).value || state.text;
+    state.text = text;
+    if (!text.trim()) { $("#msg").focus(); return; }
+    state.busy = true; state.reportOpen = false; state.reportMsg = ""; state.ai = ""; render();
+    state.result = await Api.analyze(text);
+    state.busy = false; render();
+    const res = $(".result"); if (res) res.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  document.addEventListener("click", async (e) => {
+    const el = e.target.closest("button, a"); if (!el) return;
+    if (el.id === "langBtn") { lang = lang === "en" ? "hi" : "en"; localStorage.setItem("ss_lang", lang); render(); return; }
+    if (el.dataset.ex) { state.text = EXAMPLES[el.dataset.ex]; state.result = null; render(); runCheck(); return; }
+    if (el.id === "checkBtn") { runCheck(); return; }
+    if (el.id === "clearBtn") { state.text = ""; state.result = null; render(); return; }
+    if (el.id === "pasteBtn") { try { state.text = await navigator.clipboard.readText(); render(); } catch { $("#msg").focus(); } return; }
+    if (el.id === "openReport") { state.reportOpen = !state.reportOpen; render(); return; }
+    if (el.id === "shareResult") {
+      const txt = shareTextFor(state.result);
+      if (navigator.share) { try { await navigator.share({ text: txt }); return; } catch {} }
+      window.open(waLink(txt), "_blank", "noopener"); return;
+    }
+    if (el.dataset.copy != null) {
+      const c = FAMILY_CARDS[Number(el.dataset.copy)];
+      try { await navigator.clipboard.writeText(c.text); } catch {}
+      el.textContent = "✅ " + t("copied"); setTimeout(render, 1500); return;
+    }
+    if (el.id === "aiBtn") {
+      el.disabled = true; el.textContent = t("explaining");
+      state.ai = (await Api.explain(state.text, lang)) || ""; render(); return;
+    }
+  });
+
+  document.addEventListener("submit", async (e) => {
+    if (e.target.id !== "reportForm") return;
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const rep = { type: f.get("type"), city: String(f.get("city")).trim(), channel: f.get("channel"), score: state.result ? state.result.score : 0 };
+    localStorage.setItem("ss_city", rep.city);
+    const r = await Api.report(rep);
+    state.reportOpen = false; state.stats = null;
+    state.reportMsg = r.where === "cloud" ? t("thanks") : t("thanksOffline");
+    render();
+  });
+  document.addEventListener("input", (e) => { if (e.target.id === "msg") state.text = e.target.value; });
+  document.addEventListener("keydown", (e) => { if (e.target.id === "msg" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) runCheck(); });
+
+  window.addEventListener("hashchange", () => { if (location.hash.includes("trends")) state.stats = null; render(); window.scrollTo(0, 0); });
+  Api.onStatus(render);
+  render();
+  Api.ping();
+})();
