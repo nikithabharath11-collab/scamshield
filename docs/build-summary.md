@@ -34,7 +34,7 @@ Phone browser ──HTTPS──> CloudFront ──OAC──> S3 (private, static
 1. **Research (day 1):** collected the patterns named in I4C / DoT advisories and Chakshu's categories, and verified the statistics from parliamentary answers and PIB releases.
 2. **Detector first, test-driven:** wrote realistic scam and genuine messages, including real-style bank OTP and credit SMS and family chats, then tuned rules and weights until every scam case was flagged and every genuine case was "safe".
 3. **Lambda handler + local dev server:** `scripts/dev-server.js` runs the *real* handler behind `/api` with a file-based store, so the full stack runs without AWS.
-4. **Frontend:** vanilla JS (no build step, about 60 KB), mobile-first, a Hindi/English dictionary, and large tap targets for elders.
+4. **Frontend:** vanilla JS (no build step, under 100 KB total), mobile-first, a Hindi/English dictionary, and large tap targets for elders.
 5. **Infra as code:** SAM template checked with `cfn-lint` and `sam validate`, and `sam build` tested locally. One deploy script handles stack deploy, config injection, S3 sync, CloudFront invalidation and smoke tests.
 6. **QA:** 23 automated tests (`npm test`) plus a Playwright happy-path script (`scripts/screenshots.py`) that checks a message, submits a report, verifies it shows on the map, switches to Hindi, and repeats with the API down (offline mode). The same script captures all screenshots.
 
