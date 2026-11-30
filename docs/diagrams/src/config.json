@@ -2,7 +2,7 @@
  "theme": "base",
  "themeVariables": {
   "fontFamily": "Inter, 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Kannada', 'Noto Sans Tamil', sans-serif",
-  "fontSize": "16px",
+  "fontSize": "20px",
   "primaryColor": "#EAF1FB",
   "primaryBorderColor": "#1B2A4A",
   "primaryTextColor": "#1B2A4A",
@@ -24,17 +24,19 @@
  },
  "flowchart": {
   "curve": "basis",
-  "padding": 18,
-  "nodeSpacing": 40,
-  "rankSpacing": 55,
+  "padding": 14,
+  "nodeSpacing": 30,
+  "rankSpacing": 45,
   "htmlLabels": true,
   "wrappingWidth": 420
  },
  "sequence": {
   "mirrorActors": false,
   "boxMargin": 8,
-  "messageFontSize": 15,
-  "actorFontSize": 15,
-  "noteFontSize": 14
+  "messageFontSize": 19,
+  "actorFontSize": 19,
+  "noteFontSize": 18,
+  "actorMargin": 40,
+  "width": 150
  }
 }

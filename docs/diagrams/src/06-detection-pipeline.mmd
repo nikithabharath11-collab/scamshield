@@ -1,4 +1,4 @@
-flowchart LR
+flowchart TB
   classDef in fill:#EAF1FB,stroke:#1B2A4A,stroke-width:2px,color:#1B2A4A
   classDef step fill:#FFFFFF,stroke:#1B2A4A,stroke-width:2px,color:#1B2A4A
   classDef rule fill:#FFF1E0,stroke:#FF8C1A,stroke-width:2px,color:#7A3E00
@@ -7,16 +7,14 @@ flowchart LR
   classDef scam fill:#FBE3E3,stroke:#D64545,stroke-width:2px,color:#7A1414
   classDef sus fill:#FDF1D6,stroke:#E8A317,stroke-width:2px,color:#6B4A00
   classDef safe fill:#E2F4E8,stroke:#2E9E5B,stroke-width:2px,color:#14532D
-
-  T["📝 <b>Input</b><br/>typed · pasted ·<br/>OCR of a screenshot"]:::in --> N["<b>① Normalise</b><br/>cap at 4,000 chars<br/>extract phones / UPI IDs"]:::step
-  N --> R["<b>② 16 weighted rules</b> (EN · Hinglish · हिन्दी · ಕನ್ನಡ · தமிழ்)<br/>digital arrest 45 · UPI collect / PIN 45 · remote app 45<br/>electricity 40 · job/task 40 · OTP ask 40<br/>KYC block 35 · parcel 35 · lottery 35<br/>investment 30 · personal info 30<br/>refund 25 · loan 25 · advance fee 25<br/>call a number 15 · urgency 15<br/><i>negation guard: “Do NOT share OTP” is not flagged</i>"]:::rule
+  T["📝 <b>Input</b>: typed · pasted · OCR of a screenshot"]:::in --> N["<b>① Normalise</b>: cap at 4,000 chars · extract phones / UPI IDs"]:::step
+  N --> R["<b>② 16 weighted rules</b><br/>EN · Hinglish · हिन्दी · ಕನ್ನಡ · தமிழ்<br/>digital arrest 45 · UPI collect 45<br/>remote app 45 · electricity 40<br/>job/task 40 · OTP ask 40 · KYC 35<br/>parcel 35 · lottery 35 · investment 30<br/>personal info 30 · refund 25 · loan 25<br/>advance fee 25 · call number 15 · urgency 15<br/><i>negation guard for genuine OTP SMS</i>"]:::rule
   N --> K["<b>③ Link forensics + UPI</b><br/>.apk 45 · brand look-alike 35<br/>raw IP 30 · punycode 30<br/>shortener 20 · risky TLD 20<br/>many hyphens 10 · unknown link 10<br/>pay a personal UPI ID 20"]:::link
-  R --> S["<b>④ Score</b><br/>strongest × 1.0<br/>+ others × 0.7<br/>+10 if ≥ 3 signals<br/>cap 100"]:::step
+  R --> S["<b>④ Score</b>: strongest × 1.0 + others × 0.7 · +10 if ≥ 3 signals · cap 100"]:::step
   K --> S
-  S --> V{"Verdict"}:::out
-  V -->|"≥ 60"| V1["🚨 Likely scam"]:::scam
-  V -->|"25–59"| V2["⚠️ Suspicious"]:::sus
-  V -->|"&lt; 25"| V3["✅ Looks safe"]:::safe
-  V1 --> E["<b>⑤ Explain</b><br/>reason per signal in 4 languages<br/>matched span → highlights<br/>advice by scam type<br/>1930 · cybercrime.gov.in · Chakshu"]:::in
+  S --> V1["🚨 <b>Likely scam</b> ≥ 60"]:::scam
+  S --> V2["⚠️ <b>Suspicious</b> 25–59"]:::sus
+  S --> V3["✅ <b>Looks safe</b> &lt; 25"]:::safe
+  V1 --> E["<b>⑤ Explain</b>: reason per signal in 4 languages · matched span → highlights<br/>advice by scam type · 1930 · cybercrime.gov.in · Chakshu"]:::in
   V2 --> E
   V3 --> E

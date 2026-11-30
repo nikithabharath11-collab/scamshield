@@ -1,19 +1,18 @@
-flowchart LR
+flowchart TB
   classDef in fill:#EAF1FB,stroke:#1B2A4A,stroke-width:2px,color:#1B2A4A
   classDef eng fill:#1B2A4A,stroke:#1B2A4A,color:#FFFFFF
   classDef scam fill:#FBE3E3,stroke:#D64545,stroke-width:2px,color:#7A1414
   classDef sus fill:#FDF1D6,stroke:#E8A317,stroke-width:2px,color:#6B4A00
   classDef safe fill:#E2F4E8,stroke:#2E9E5B,stroke-width:2px,color:#14532D
   classDef act fill:#FFF1E0,stroke:#FF8C1A,stroke-width:2px,color:#7A3E00
-
-  M["📩 Suspicious message<br/>SMS · WhatsApp · link<br/>UPI ID · screenshot"]:::in --> P["📋 Paste or upload<br/>no login · no install"]:::in
-  P --> C{{"🛡️ ScamShield check<br/>16 rules + link forensics<br/>score 0–100"}}:::eng
-  C -->|"score ≥ 60"| S["🚨 Likely scam"]:::scam
-  C -->|"25 – 59"| U["⚠️ Suspicious"]:::sus
-  C -->|"&lt; 25"| G["✅ Looks safe<br/>+ basic safety tips"]:::safe
-  S --> W["🔍 Why: trigger words<br/>highlighted, reason in<br/>EN · हिं · ಕನ್ನಡ · தமிழ்"]:::in
+  M["📩 <b>Paste or upload a suspicious message</b><br/>SMS · WhatsApp · link · UPI ID · screenshot — no login, no install"]:::in
+  M --> C{{"🛡️ <b>ScamShield check</b> · 16 rules + link forensics · score 0–100"}}:::eng
+  C -->|"score ≥ 60"| S["🚨 <b>Likely scam</b>"]:::scam
+  C -->|"25 – 59"| U["⚠️ <b>Suspicious</b>"]:::sus
+  C -->|"&lt; 25"| G["✅ <b>Looks safe</b><br/>+ basic safety tips"]:::safe
+  S --> W["🔍 <b>Why</b>: trigger words highlighted · reason in EN · हिं · ಕನ್ನಡ · தமிழ்"]:::in
   U --> W
-  W --> A1["📞 Call 1930<br/>(money lost)"]:::act
-  W --> A2["🌐 cybercrime.gov.in<br/>pre-filled complaint"]:::act
-  W --> A3["📵 Sanchar Saathi<br/>→ Chakshu"]:::act
-  W --> A4["💬 WhatsApp alert card<br/>warn the family"]:::act
+  W --> A1["📞 <b>Call 1930</b><br/>money lost"]:::act
+  W --> A2["🌐 <b>cybercrime.gov.in</b><br/>pre-filled complaint"]:::act
+  W --> A3["📵 <b>Chakshu</b><br/>report the number"]:::act
+  W --> A4["💬 <b>WhatsApp card</b><br/>warn the family"]:::act

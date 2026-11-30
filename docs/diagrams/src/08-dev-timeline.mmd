@@ -1,22 +1,22 @@
-flowchart TB
+flowchart LR
   classDef d1 fill:#EAF1FB,stroke:#1B2A4A,stroke-width:2px,color:#1B2A4A
   classDef d2 fill:#FFF1E0,stroke:#FF8C1A,stroke-width:2px,color:#7A3E00
   classDef d3 fill:#E2F4E8,stroke:#2E9E5B,stroke-width:2px,color:#14532D
   subgraph A["29 Nov 2026 · foundations"]
-    direction LR
-    a0["🔎 Research<br/>I4C / DoT advisory patterns,<br/>Chakshu categories, official stats"]:::d1
-    a1["🧪 Detector first (test-driven)<br/>rules, weights, Lambda handler,<br/>storage + unit tests"]:::d1
-    a2["📱 Frontend<br/>vanilla JS, Hindi/English, offline<br/>fallback, scam map, family mode"]:::d1
-    a3["☁️ Infra as code<br/>SAM template + one-command<br/>deploy to ap-south-1"]:::d1
-    a4["✅ QA + docs<br/>Playwright happy path,<br/>screenshots, README"]:::d1
+    direction TB
+    a0["🔎 Research<br/>advisories + official stats"]:::d1
+    a1["🧪 Detector first (test-driven)<br/>rules · Lambda · tests"]:::d1
+    a2["📱 Frontend<br/>HI/EN · offline · scam map"]:::d1
+    a3["☁️ Infra as code<br/>SAM · one-command deploy"]:::d1
+    a4["✅ QA + docs<br/>Playwright · README"]:::d1
     a0 --> a1 --> a2 --> a3 --> a4
   end
   subgraph B["30 Nov 2026 · go-live and Round-1 upgrades"]
-    direction LR
-    b1["🌐 S3 static-website fallback<br/>(CloudFront pending verification)"]:::d2
-    b2["🔒 HTTPS app via API Gateway<br/>HTTP API → Lambda → S3"]:::d2
-    b3["⭐ Round-1 upgrades<br/>Kannada/Tamil · highlights · hashed lookup<br/>1930 one-tap · Simple mode + voice<br/>OCR · WhatsApp alert card"]:::d2
-    b4["🎬 v2 demo video (2:50)<br/>docs, diagrams, submission pack"]:::d3
+    direction TB
+    b1["🌐 S3 static-website fallback"]:::d2
+    b2["🔒 HTTPS via API Gateway"]:::d2
+    b3["⭐ Round-1 upgrades<br/>KN/TA · highlights · lookup<br/>1930 · Simple mode · OCR"]:::d2
+    b4["🎬 v2 demo video (2:50)<br/>docs + diagrams"]:::d3
     b1 --> b2 --> b3 --> b4
   end
   A --> B
