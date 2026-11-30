@@ -4,6 +4,11 @@
 
 Built for **Techfest IIT Bombay × AWS — Campus to Cloud (Round 1)** by Team SisOps.
 
+## Live links
+- **App (HTTPS):** https://xdcqn1cta0.execute-api.ap-south-1.amazonaws.com/
+- **Demo video (2:50):** https://drive.google.com/file/d/1kMb-RXf3IlDOzoTEb53AA-IGCTHp_2rv/view?usp=sharing
+
+
 ## The problem
 Indians lost **₹22,845 crore** to cyber fraud in 2024, up from ₹7,465 crore in 2023, across **36.4 lakh** reported financial-fraud incidents (MHA / I4C, Lok Sabha, 22 Jul 2025). The scripts repeat: *"KYC expired"*, *"electricity will be cut tonight"*, *"parcel held at customs"*, *"enter PIN to receive refund"*, *"you are under digital arrest"*. These scams target first-time smartphone users, parents and grandparents, and they mostly work in Hindi and other Indian languages. Most fraud-awareness material is in English and comes as long PDFs.
 

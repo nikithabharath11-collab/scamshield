@@ -6,6 +6,7 @@ A mobile-first web app where anyone can paste a suspicious SMS, WhatsApp message
 ## AWS architecture
 **Live deployment (Round 1):** CloudFront is pending account verification on our new AWS account, so the **HTTPS Amazon API Gateway HTTP API** serves both the app and the API on one HTTPS origin in ap-south-1 (Mumbai). `GET /` and `GET /{proxy+}` go to the Lambda, which serves the static files from the S3 bucket (60 s in-memory cache), and the API routes go to **Lambda + DynamoDB**. The deploy bundles the JS into one file, so a page load is only about 4 requests. That matters because new accounts get 10 concurrent Lambda executions.
 - App (HTTPS): https://xdcqn1cta0.execute-api.ap-south-1.amazonaws.com/
+- Demo video (2:50): https://drive.google.com/file/d/1kMb-RXf3IlDOzoTEb53AA-IGCTHp_2rv/view?usp=sharing
 - API: same origin (`/health`, `/analyze`, `/reports`, `/stats`, `/lookup`)
 
 The SAM template supports both modes (`UseCloudFront=true|false`). Once CloudFront is enabled on the account, one re-deploy puts the HTTPS CDN with Origin Access Control in front of a private bucket, as shown below.
