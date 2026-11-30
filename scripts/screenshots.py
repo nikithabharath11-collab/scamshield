@@ -44,9 +44,9 @@ with sync_playwright() as p:
     pg.screenshot(path=f"{OUT}/08-help-facts.png", full_page=True)
 
     # Hindi
-    pg.goto(ON + "/#/"); pg.click("#langBtn"); pg.click("[data-ex=ex_arrest]"); pg.wait_for_selector(".result.v-scam")
+    pg.goto(ON + "/#/"); pg.select_option("#langSel", "hi"); pg.click("[data-ex=ex_arrest]"); pg.wait_for_selector(".result.v-scam")
     pg.screenshot(path=f"{OUT}/09-hindi-digital-arrest.png", full_page=True)
-    pg.click("#langBtn")
+    pg.select_option("#langSel", "en")
 
     # Offline mode: API down -> detector runs on device
     ctx2 = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True)

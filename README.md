@@ -1,6 +1,6 @@
 # 🛡️ ScamShield · स्कैमशील्ड
 
-**Paste a suspicious SMS, WhatsApp message, link or UPI ID → get a clear verdict (Likely scam / Suspicious / Looks safe), the reasons in plain Hindi + English, and exactly what to do next.**
+**Paste a suspicious SMS, WhatsApp message, link or UPI ID → get a clear verdict (Likely scam / Suspicious / Looks safe), the reasons in plain English, Hindi, Kannada or Tamil with the trigger words highlighted, and exactly what to do next.**
 
 Built for **Techfest IIT Bombay × AWS — Campus to Cloud (Round 1)** by Team SisOps.
 
@@ -17,17 +17,25 @@ Indians lost **₹22,845 crore** to cyber fraud in 2024, up from ₹7,465 crore 
 | **Anonymous reporting** | Saves only scam type, city and channel to DynamoDB. The message text and phone numbers are never stored. |
 | **Scam map & trends** | Live dashboard by city, type and day. The 40 seeded **SAMPLE** reports are clearly labelled and shown grey; real reports are red. |
 | **Family mode** | Ready-made bilingual WhatsApp warnings to send to parents, plus "Warn my family" on any result |
-| **Hindi ⇄ English** | One-tap toggle covering the whole UI, every reason and every piece of advice |
+| **4 languages** | English, हिन्दी, ಕನ್ನಡ, தமிழ் — a selector covering the whole UI, every reason and every piece of advice. The detector also has Kannada and Tamil scam-keyword rules (e.g. *ವಿದ್ಯುತ್ … ಕಡಿತ*, *கேஒய்சி … முடக்கப்படும்*). |
+| **Explainability highlights** | The words that triggered each rule are highlighted in the message (colour = weight). Tap or focus one to see a tooltip with the reason. |
+| **UPI ID / phone lookup** | Phone numbers and UPI IDs are extracted from the message. If the user opts in when reporting, only an **HMAC-SHA256 hash** of each ID is counted in DynamoDB. `/analyze` and `GET /lookup?id=` show "reported N times" with a masked ID (`98XXXXXX10`, `be***@ybl`). Raw IDs are never stored. |
+| **One-tap report** | For scam verdicts: **Call 1930** (`tel:1930`), **Open cybercrime.gov.in**, and a pre-filled complaint summary (date, channel, scam type, masked IDs, warning signs) with a Copy button. |
+| **Simple mode** | For elders: large text, high contrast, a big verdict and a **🔊 Read aloud** button (browser `speechSynthesis` in the chosen language). It reads out automatically in simple mode. |
+| **Screenshot OCR** | Upload a screenshot of the SMS/WhatsApp. **tesseract.js** reads it in the browser (eng + hin/kan/tam), with no server cost, and the text is checked. |
+| **Shareable scam-alert card** | Generates a 1080×1080 PNG alert card (verdict, scam type, top warning signs, 1930) to download or share, plus a `wa.me` WhatsApp share link. |
 | **Never breaks** | The *same* `detector.js` runs in Lambda and in the browser. If the API is unreachable, checks run on the phone, reports are queued in localStorage and stats are computed locally. |
 | **Optional AI** | An "Explain more" button using Amazon Bedrock (Nova Lite). It sits behind a flag and is **off by default**; the app works fully without it. |
 
 ## Architecture
 ```mermaid
 flowchart LR
-  U["📱 User (mobile browser)"] -->|HTTPS| CF["Amazon CloudFront"]
-  CF -->|OAC| S3[("S3 bucket<br/>static frontend")]
-  U -->|"fetch /analyze /reports /stats"| APIGW["API Gateway<br/>HTTP API (throttled)"]
-  APIGW --> L["AWS Lambda<br/>Node.js 22 · arm64<br/>rule-based detector"]
+  U["📱 User (mobile browser)"] -->|"HTTPS (one origin)"| APIGW["API Gateway<br/>HTTP API (throttled)"]
+  APIGW -->|"GET / and static files"| L
+  APIGW -->|"/analyze /reports /stats /lookup"| L["AWS Lambda<br/>Node.js 22 · arm64<br/>rule-based detector"]
+  L -->|"fetch static files (cached 60 s)"| S3[("S3 bucket<br/>static frontend")]
+  U -.->|"target, once account is verified"| CF["Amazon CloudFront + OAC"]
+  CF -.-> S3
   L -->|"Put / Query"| DDB[("DynamoDB<br/>on-demand · TTL 180d")]
   L -.->|"optional, flag off"| BR["Amazon Bedrock<br/>Nova Lite"]
   L --> CW["CloudWatch Logs (7-day)"]
@@ -37,10 +45,10 @@ flowchart LR
 ### AWS services and why
 | Service | Why |
 |---|---|
-| **S3 + CloudFront (OAC)** | The static site stays in a private bucket and is served over HTTPS from edge locations in India. Fast on 4G and cheap. |
+| **S3 (+ CloudFront when available)** | Holds the static frontend. **Live now:** CloudFront is pending account verification on our new account, so the Lambda serves the files from the bucket over the API Gateway's HTTPS endpoint (one origin for app and API; the deploy bundles the JS into one file so a page load is only ~4 requests). With `UseCloudFront=true` the bucket becomes private behind CloudFront + OAC. |
 | **API Gateway HTTP API** | The cheapest, simplest API front door. It has built-in CORS and throttling (10 rps, burst 20) to protect the Free plan. |
 | **AWS Lambda (Node.js, arm64)** | Pay-per-request with no servers to run. arm64 is cheaper. One function holds all routes, and the detector has no dependencies. |
-| **DynamoDB (on-demand)** | Serverless key-value store for anonymous reports. Single-partition `pk=REPORT, sk=<time>#<id>` means newest-first reads with one Query and no Scans. TTL auto-deletes reports after 180 days. |
+| **DynamoDB (on-demand)** | Serverless key-value store for anonymous reports and hashed ID counters (`pk=ID#<hmac>`, atomic `ADD`). Single-partition `pk=REPORT, sk=<time>#<id>` means newest-first reads with one Query and no Scans. TTL auto-deletes reports after 180 days. |
 | **CloudWatch Logs** | Errors only, kept for 7 days. Message text is never logged. |
 | **Amazon Bedrock (optional)** | Gives a simpler, conversational explanation for elders. It is off by default and the app degrades gracefully without it. |
 | **AWS SAM** | The whole stack is infrastructure as code, deployed with one command in `ap-south-1` (Mumbai). |
@@ -50,16 +58,18 @@ flowchart LR
 frontend/          index.html, styles.css, app.js, api.js, i18n.js, facts.js, config.js
                    + detector.js / stats.js / sample-reports.js (copied from backend by `npm run sync`)
 backend/src/       index.js (Lambda handler), detector.js, stats.js, store.js, sample-reports.js
-backend/tests/     detector + handler tests (node --test)
+backend/tests/     detector, handler and upgrade tests (node --test)
+frontend/ocr.js    lazy-loads tesseract.js for screenshot OCR
 infra/template.yaml  AWS SAM template
-scripts/deploy.sh    one-command deploy   · scripts/dev-server.js local server · scripts/screenshots.py UI test
+scripts/deploy.sh    one-command deploy   · scripts/dev-server.js local server · scripts/screenshots.py + scripts/e2e_upgrades.py UI tests (Playwright)
 docs/              idea-brief.md, build-summary.md, demo-script.md
 screenshots-docs/  screenshots of key screens
 ```
 
 ## Run locally (no AWS needed)
 ```bash
-npm test                      # 23 tests: detector + Lambda handler
+npm test                      # 40 tests: detector, Lambda handler, upgrades
+python scripts/e2e_upgrades.py http://localhost:5173   # 8 UI checks (Playwright)
 npm run dev                   # http://localhost:5173  (real Lambda handler behind /api, file storage)
 OFFLINE=1 node scripts/dev-server.js 5174   # demo offline mode: API returns 503, app keeps working
 ```

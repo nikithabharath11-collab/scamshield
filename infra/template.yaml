@@ -71,6 +71,9 @@ Resources:
           TABLE_NAME: !Ref ReportsTable
           ENABLE_BEDROCK: !Ref EnableBedrock
           BEDROCK_MODEL_ID: !Ref BedrockModelId
+          ID_SALT: !Sub "${AWS::StackName}-${AWS::AccountId}-ids-v1"
+          # HTTPS without CloudFront: GET / and GET /{proxy+} are served by this function from the S3 website
+          SITE_ORIGIN: !If [CdnOff, !GetAtt SiteBucket.WebsiteURL, ""]
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref ReportsTable }
         - !If
@@ -85,7 +88,11 @@ Resources:
         Analyze: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /analyze, Method: POST } }
         Report:  { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /reports, Method: POST } }
         Stats:   { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /stats,   Method: GET } }
+        Lookup:  { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /lookup,  Method: GET } }
+        LookupP: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /lookup,  Method: POST } }
         Explain: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /explain, Method: POST } }
+        SiteRoot:  { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /, Method: GET } }
+        SiteFiles: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/{proxy+}", Method: GET } }
 
   ApiFunctionLogs:
     Type: AWS::Logs::LogGroup
@@ -169,41 +176,6 @@ Resources:
             Principal: "*"
             Action: s3:GetObject
             Resource: !Sub ${SiteBucket.Arn}/*
-
-  # HTTPS for the frontend without CloudFront: the HTTP API proxies GET / and GET /{proxy+}
-  # to the S3 website endpoint. API routes (/health, /analyze, ...) are more specific and win.
-  SiteProxyIntegration:
-    Type: AWS::ApiGatewayV2::Integration
-    Condition: CdnOff
-    Properties:
-      ApiId: !Ref HttpApi
-      IntegrationType: HTTP_PROXY
-      IntegrationMethod: GET
-      IntegrationUri: !Sub "http://${SiteBucket}.s3-website.${AWS::Region}.amazonaws.com/{proxy}"
-      PayloadFormatVersion: "1.0"
-  SiteIndexIntegration:
-    Type: AWS::ApiGatewayV2::Integration
-    Condition: CdnOff
-    Properties:
-      ApiId: !Ref HttpApi
-      IntegrationType: HTTP_PROXY
-      IntegrationMethod: GET
-      IntegrationUri: !Sub "http://${SiteBucket}.s3-website.${AWS::Region}.amazonaws.com/index.html"
-      PayloadFormatVersion: "1.0"
-  SiteRootRoute:
-    Type: AWS::ApiGatewayV2::Route
-    Condition: CdnOff
-    Properties:
-      ApiId: !Ref HttpApi
-      RouteKey: GET /
-      Target: !Sub integrations/${SiteIndexIntegration}
-  SiteProxyRoute:
-    Type: AWS::ApiGatewayV2::Route
-    Condition: CdnOff
-    Properties:
-      ApiId: !Ref HttpApi
-      RouteKey: GET /{proxy+}
-      Target: !Sub integrations/${SiteProxyIntegration}
 
 Outputs:
   ApiUrl:

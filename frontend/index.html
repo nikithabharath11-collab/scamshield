@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
-  <meta name="description" content="ScamShield — paste a suspicious SMS, WhatsApp message, link or UPI ID and get a clear scam verdict in Hindi or English." />
+  <meta name="description" content="ScamShield — paste a suspicious SMS, WhatsApp message, link or UPI ID and get a clear scam verdict in English, Hindi, Kannada or Tamil." />
   <title>ScamShield · स्कैमशील्ड</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="styles.css" />
@@ -14,7 +14,10 @@
     <a href="#/" class="brand"><img src="favicon.svg" alt="" width="28" height="28" /><span data-i18n="appName">ScamShield</span></a>
     <div class="topbar-right">
       <span id="syncChip" class="chip chip-muted"></span>
-      <button id="langBtn" class="btn-lang" type="button" aria-label="Switch language / भाषा बदलें">हिंदी</button>
+      <button id="simpleBtn" class="btn-lang" type="button" aria-pressed="false" aria-label="Simple mode: big text, high contrast, read aloud">👓</button>
+      <select id="langSel" class="btn-lang" aria-label="Language / भाषा / ಭಾಷೆ / மொழி">
+        <option value="en">English</option><option value="hi">हिंदी</option><option value="kn">ಕನ್ನಡ</option><option value="ta">தமிழ்</option>
+      </select>
     </div>
   </header>
   <main id="app"></main>
@@ -31,6 +34,7 @@
   <script src="sample-reports.js"></script>
   <script src="stats.js"></script>
   <script src="api.js"></script>
+  <script src="ocr.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

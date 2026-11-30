@@ -33,6 +33,21 @@ cp -R frontend/. "$STAGE/"
 cat > "$STAGE/config.js" <<CFG
 window.SS_CONFIG = { apiBase: "$API_URL", explainEnabled: $ENABLE_BEDROCK };
 CFG
+# Bundle all <script src> files into one (fewer requests: new AWS accounts allow only 10 concurrent Lambdas,
+# and without CloudFront every static file is served through the function).
+node -e '
+const fs = require("fs"), path = require("path"), dir = process.argv[1];
+let html = fs.readFileSync(path.join(dir, "index.html"), "utf8");
+const srcs = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
+const code = srcs.map((s) => "/* " + s + " */\n" + fs.readFileSync(path.join(dir, s), "utf8")).join("\n;\n");
+const v = require("crypto").createHash("sha1").update(code).digest("hex").slice(0, 10);
+fs.writeFileSync(path.join(dir, "bundle.js"), code);
+let first = true;
+html = html.replace(/\s*<script src="[^"]+"><\/script>/g, () => first ? (first = false, "\n  <script src=\"bundle.js?v=" + v + "\"></script>") : "");
+html = html.replace("styles.css", "styles.css?v=" + v);
+fs.writeFileSync(path.join(dir, "index.html"), html);
+console.log("bundled", srcs.length, "scripts -> bundle.js?v=" + v);
+' "$STAGE"
 
 echo "▶ 4/5 Upload to s3://$BUCKET and invalidate CloudFront"
 aws s3 sync "$STAGE/" "s3://$BUCKET/" --delete --region "$REGION" --cache-control "public,max-age=300"

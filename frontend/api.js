@@ -53,6 +53,9 @@
         const s = computeStats([...readJ(MINE), ...SAMPLE_REPORTS]); s.where = "device"; return s;
       }
     },
+    async lookup(id) {
+      try { return await call("GET", "/lookup?id=" + encodeURIComponent(id)); } catch (e) { return e && e.client && e.data ? null : null; }
+    },
     async explain(text, lang) {
       if (!cfg.explainEnabled) return null;
       try { const r = await call("POST", "/explain", { text, lang }); return r && r.text; } catch { return null; }

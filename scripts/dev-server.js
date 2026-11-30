@@ -16,7 +16,7 @@ http.createServer(async (req, res) => {
   if (url.pathname.startsWith("/api/")) {
     if (process.env.OFFLINE === "1") { res.writeHead(503); return res.end(); }
     let body = ""; for await (const c of req) body += c;
-    const out = await handler({ rawPath: url.pathname.replace(/^\/api/, ""), requestContext: { http: { method: req.method } }, body: body || undefined, headers: req.headers });
+    const out = await handler({ rawPath: url.pathname.replace(/^\/api/, ""), queryStringParameters: Object.fromEntries(url.searchParams), requestContext: { http: { method: req.method } }, body: body || undefined, headers: req.headers });
     res.writeHead(out.statusCode, out.headers || {}); return res.end(out.body || "");
   }
   const p = path.join(root, path.normalize(url.pathname === "/" ? "/index.html" : url.pathname));

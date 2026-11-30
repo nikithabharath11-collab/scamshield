@@ -2,12 +2,76 @@
 (function () {
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  let lang = localStorage.getItem("ss_lang") || "en";
+  const LANGS = ["en", "hi", "kn", "ta"];
+  let lang = LANGS.includes(localStorage.getItem("ss_lang")) ? localStorage.getItem("ss_lang") : "en";
+  let simple = localStorage.getItem("ss_simple") === "1";
+  const pick = (o) => (o && (o[lang] || o.en)) || "";
+  const LOCALE = { en: "en-IN", hi: "hi-IN", kn: "kn-IN", ta: "ta-IN" };
   const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k;
   const CITIES = ["Bengaluru", "Hyderabad", "Delhi", "Mumbai", "Pune", "Chennai", "Kolkata", "Jaipur", "Lucknow", "Patna", "Ahmedabad", "Kochi", "Indore", "Bhubaneswar", "Guwahati"];
   const CHANNELS = ["sms", "whatsapp", "call", "link", "email", "other"];
 
-  const state = { text: "", result: null, busy: false, reportOpen: false, reportMsg: "", stats: null, ai: "" };
+  const state = { text: "", analyzed: "", result: null, busy: false, reportOpen: false, reportMsg: "", stats: null, ai: "", lookup: null, ocr: "", card: null };
+
+  /* ---------- Explainability: highlight the exact triggering words ---------- */
+  function highlighted(text, signals) {
+    // split the message at every span boundary; each piece knows which rules cover it
+    const sp = signals.filter((s) => s.span && s.span[1] > s.span[0] && s.span[0] < text.length);
+    const cuts = [...new Set([0, text.length, ...sp.flatMap((s) => [s.span[0], Math.min(text.length, s.span[1])])])].sort((a, b) => a - b);
+    let out = "", n = 0;
+    for (let i = 0; i < cuts.length - 1; i++) {
+      const a = cuts[i], b = cuts[i + 1], piece = text.slice(a, b);
+      const sigs = sp.filter((s) => s.span[0] <= a && s.span[1] >= b);
+      if (!sigs.length || !piece.trim()) { out += esc(piece); continue; }
+      const tip = sigs.map((s) => "+" + s.weight + " " + pick(s)).join("\n");
+      const w = Math.min(3, Math.ceil(Math.max(...sigs.map((s) => s.weight)) / 15));
+      out += `<mark class="hl w${w}" tabindex="0" data-tip="${esc(tip)}" title="${esc(tip)}" data-hl="${n++}">${esc(piece)}</mark>`;
+    }
+    return out;
+  }
+
+  /* ---------- Voice readout (browser speechSynthesis, free, on-device) ---------- */
+  function speakText(r) {
+    const reasons = r.signals.slice(0, 2).map((s) => pick(s)).join(" ");
+    return [t("v_" + r.verdict) + ".", t("vs_" + r.verdict), reasons, r.verdict !== "safe" ? t("alertFoot") : ""].join(" ");
+  }
+  function speak(r) {
+    if (!("speechSynthesis" in window) || !r) return false;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(speakText(r));
+    u.lang = LOCALE[lang]; u.rate = simple ? 0.85 : 0.95;
+    const v = (window.speechSynthesis.getVoices() || []).find((x) => x.lang && x.lang.toLowerCase().startsWith(lang));
+    if (v) u.voice = v;
+    window.speechSynthesis.speak(u);
+    return true;
+  }
+
+  /* ---------- Shareable scam-alert card (canvas -> PNG, no server) ---------- */
+  function wrap(ctx, text, x, y, maxW, lh, maxLines) {
+    const words = String(text).split(/\s+/); let line = "", n = 0;
+    for (const w of words) {
+      const test = line ? line + " " + w : w;
+      if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; if (++n >= maxLines - 1) break; } else line = test;
+    }
+    if (line) { ctx.fillText(line, x, y); y += lh; }
+    return y;
+  }
+  function alertCard(r) {
+    const c = document.createElement("canvas"); c.width = 1080; c.height = 1080;
+    const ctx = c.getContext("2d"); const F = '"Noto Sans","Noto Sans Devanagari","Noto Sans Kannada","Noto Sans Tamil",system-ui,sans-serif';
+    const g = ctx.createLinearGradient(0, 0, 0, 1080); g.addColorStop(0, r.verdict === "safe" ? "#166534" : "#b91c1c"); g.addColorStop(1, "#0f172a");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1080);
+    ctx.fillStyle = "#fff"; ctx.font = "800 84px " + F; ctx.fillText((r.verdict === "safe" ? "✅ " : "⚠️ ") + t("alertHead"), 70, 150);
+    ctx.font = "700 54px " + F; ctx.fillStyle = "#fde68a"; ctx.fillText(t("v_" + r.verdict) + " · " + r.score + "/100", 70, 240);
+    if (r.scamType) { ctx.fillStyle = "#fff"; ctx.font = "600 44px " + F; ctx.fillText(t("t_" + r.scamType), 70, 310); }
+    ctx.font = "400 38px " + F; ctx.fillStyle = "#f1f5f9"; let y = 400;
+    for (const s of r.signals.slice(0, 3)) { y = wrap(ctx, "• " + pick(s), 70, y, 940, 50, 3) + 18; }
+    ctx.fillStyle = "#fff"; ctx.fillRect(70, 860, 940, 4);
+    ctx.font = "700 40px " + F; wrap(ctx, t("alertFoot"), 70, 930, 940, 50, 2);
+    ctx.font = "400 30px " + F; ctx.fillStyle = "#cbd5e1"; ctx.fillText("🛡️ " + t("checkedWith") + " · " + location.host, 70, 1040);
+    return c;
+  }
+  const appLink = () => location.origin + location.pathname;
 
   /* ---------- Check screen ---------- */
   function verdictCard(r) {
@@ -24,19 +88,35 @@
       </div>
       <p class="meter-label">${esc(t("riskScore"))}: <b>${r.score}/100</b>${r.scamType ? ` · ${esc(t("t_" + r.scamType))}` : ""}</p>
       ${r.signals.length ? `<h3>${esc(t("why"))}</h3>
-      <ul class="signals">${r.signals.map((s) => `<li><span class="w">+${s.weight}</span><div>${esc(lang === "hi" ? s.hi : s.en)}${s.match ? `<q>${esc(s.match)}</q>` : ""}</div></li>`).join("")}</ul>` : ""}
+      <ul class="signals">${r.signals.map((s) => `<li><span class="w">+${s.weight}</span><div>${esc(pick(s))}${s.match ? `<q>${esc(s.match)}</q>` : ""}</div></li>`).join("")}</ul>` : ""}
+      ${state.analyzed && r.signals.some((s) => s.span) ? `<h3>🔎 ${esc(t("hlTitle"))}</h3><div class="hl-msg" id="hlMsg">${highlighted(state.analyzed, r.signals)}</div><p class="hl-tip" id="hlTip" hidden></p>` : ""}
+      ${r.idReports && r.idReports.length ? `<h3>📇 ${esc(t("idsTitle"))}</h3><ul class="ids">${r.idReports.map((x) => `<li class="${x.reports ? "id-hot" : ""}"><b>${x.kind === "upi" ? "UPI" : "📞"} ${esc(x.masked)}</b><span>${x.reports ? "🚩 " + esc(t("reportedTimes").replace("{n}", x.reports)) : esc(t("notReported"))}</span></li>`).join("")}</ul>` : ""}
       <h3>${esc(t("whatNow"))}</h3>
-      <ol class="advice">${r.advice.map((a) => `<li>${esc(a[lang] || a.en)}</li>`).join("")}</ol>
+      <ol class="advice">${r.advice.map((a) => `<li>${esc(pick(a))}</li>`).join("")}</ol>
       <div class="actions">
         ${v !== "safe" ? `<button class="btn btn-danger" id="openReport">🚩 ${esc(t("reportBtn"))}</button>` : ""}
         <button class="btn btn-wa" id="shareResult">💬 ${esc(t("warnFamily"))}</button>
+        <button class="btn btn-ghost" id="speakBtn">🔊 ${esc(t("readAloud"))}</button>
+        <button class="btn btn-ghost" id="alertCardBtn">🖼️ ${esc(t("alertCard"))}</button>
         ${(window.SS_CONFIG || {}).explainEnabled ? `<button class="btn btn-ghost" id="aiBtn">✨ ${esc(t("explainMore"))}</button>` : ""}
       </div>
       ${state.ai ? `<div class="ai-box">${esc(state.ai).replace(/\n/g, "<br>")}<small>${esc(t("aiNote"))}</small></div>` : ""}
       <p class="where">${r.where === "cloud" ? "☁️ " + esc(t("checkedCloud")) : "📱 " + esc(t("checkedDevice"))} · engine ${esc(r.engine)}</p>
+      ${state.card ? `<div class="alert-card" id="alertCardBox"><p class="muted">${esc(t("alertCardSub"))}</p><img id="alertCardImg" alt="${esc(t("alertCard"))}" src="${state.card}"/>
+        <div class="actions"><button class="btn btn-wa" id="shareCard">💬 ${esc(t("shareCard"))}</button><a class="btn btn-ghost" id="downloadCard" href="${state.card}" download="scamshield-alert.png">⬇️ ${esc(t("download"))}</a></div></div>` : ""}
+      ${v !== "safe" ? authPanel(r) : ""}
       ${state.reportOpen ? reportForm(r) : ""}
       ${state.reportMsg ? `<p class="ok-msg">✅ ${esc(state.reportMsg)}</p>` : ""}
     </section>`;
+  }
+
+  function authPanel(r) {
+    const summary = Detector.complaintSummary(state.analyzed || state.text, r);
+    return `<div class="auth" id="authPanel"><h3>🚨 ${esc(t("authTitle"))}</h3><p class="muted">${esc(t("authSub"))}</p>
+      <div class="actions"><a class="btn btn-danger" id="call1930" href="tel:1930">📞 ${esc(t("call1930"))}</a>
+      <a class="btn btn-primary" id="openPortal" href="https://cybercrime.gov.in/" target="_blank" rel="noopener">🌐 ${esc(t("openPortal"))}</a></div>
+      <label class="small">${esc(t("complaintTitle"))}<textarea id="complaintText" rows="8">${esc(summary)}</textarea></label>
+      <button class="btn btn-ghost block" id="copyComplaint">📋 ${esc(t("copySummary"))}</button></div>`;
   }
 
   function reportForm(r) {
@@ -48,6 +128,7 @@
       <label>${esc(t("city"))}<input name="city" list="cityList" value="${esc(saved)}" maxlength="40" required/>
         <datalist id="cityList">${CITIES.map((c) => `<option value="${c}">`).join("")}</datalist></label>
       <label>${esc(t("channel"))}<select name="channel">${CHANNELS.map((c) => `<option value="${c}">${esc(t("ch_" + c))}</option>`).join("")}</select></label>
+      ${r.ids && r.ids.length ? `<label class="chk"><input type="checkbox" name="countIds" checked/> ${esc(t("countIds"))}</label>` : ""}
       <button class="btn btn-danger block" type="submit">${esc(t("submit"))}</button>
     </form>`;
   }
@@ -62,13 +143,18 @@
         <div class="input-row">
           <button class="btn btn-ghost sm" id="pasteBtn" type="button">📋 ${esc(t("paste"))}</button>
           <button class="btn btn-ghost sm" id="clearBtn" type="button">${esc(t("clear"))}</button>
+          <label class="btn btn-ghost sm" id="ocrLabel">🖼️ ${esc(t("ocrBtn"))}<input type="file" id="ocrFile" accept="image/*" hidden /></label>
           <button class="btn btn-primary" id="checkBtn" type="button" ${state.busy ? "disabled" : ""}>${esc(state.busy ? t("checking") : t("check"))} →</button>
         </div>
       </div>
+      ${state.ocr ? `<p class="ocr-status" id="ocrStatus">${esc(state.ocr)}</p>` : ""}
       <p class="muted small">${esc(t("tryExample"))}</p>
       <div class="chips">${Object.keys(EXAMPLES).map((k) => `<button class="chip-btn" data-ex="${k}">${esc(t(k))}</button>`).join("")}</div>
     </section>
     ${state.result ? verdictCard(state.result) : ""}
+    <section class="card lookup"><h3>📇 ${esc(t("lookupTitle"))}</h3><p class="muted small">${esc(t("lookupSub"))}</p>
+      <form id="lookupForm" class="lookup-row"><input id="lookupId" name="q" inputmode="text" autocomplete="off" placeholder="${esc(t("lookupPh"))}" maxlength="80"/><button class="btn btn-primary sm" type="submit">${esc(t("lookupBtn"))}</button></form>
+      ${state.lookup ? `<p class="lookup-res ${state.lookup.reports ? "id-hot" : ""}" id="lookupRes">${esc(state.lookup.msg)}</p>` : ""}</section>
     <section class="rules"><h3>🟢 ${esc(t("rulesTitle"))}</h3><ol>${["r1", "r2", "r3", "r4", "r5"].map((k) => `<li>${esc(t(k))}</li>`).join("")}</ol></section>
     <a class="sos" href="tel:1930">📞 ${esc(t("helpCall"))} — ${esc(lang === "hi" ? "पैसे गए? तुरंत कॉल करें" : "lost money? call now")}</a>
     <p class="disclaimer">${esc(t("disclaimer"))}</p>`;
@@ -112,7 +198,7 @@
         <table class="tbl"><tbody>${s.byCity.map((c) => `<tr><td>${esc(c.city)}</td><td>${esc(t("t_" + c.topType))}</td><td><b>${c.count}</b>${c.real ? ` <span class="tag-real">${c.real} ${esc(t("realReports"))}</span>` : ""}</td></tr>`).join("")}</tbody></table>
       </div>
       <div class="card"><h3>${esc(t("recent"))}</h3>
-        <ul class="recent">${s.recent.map((r) => `<li><span>${esc(t("t_" + r.type))}</span><small>${esc(r.city)} · ${esc(t("ch_" + r.channel))} · ${new Date(r.createdAt).toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}</small>${r.sample ? `<em class="tag-sample">${esc(t("sample"))}</em>` : `<em class="tag-real">${esc(t("realReports"))}</em>`}</li>`).join("")}</ul>
+        <ul class="recent">${s.recent.map((r) => `<li><span>${esc(t("t_" + r.type))}</span><small>${esc(r.city)} · ${esc(t("ch_" + r.channel))} · ${new Date(r.createdAt).toLocaleDateString(LOCALE[lang], { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}</small>${r.sample ? `<em class="tag-sample">${esc(t("sample"))}</em>` : `<em class="tag-real">${esc(t("realReports"))}</em>`}</li>`).join("")}</ul>
       </div>
       <p class="where">${s.where === "cloud" ? "☁️ " + esc(t("online")) : "📱 " + esc(t("offline"))}</p>
     </section>`;
@@ -147,7 +233,7 @@
       <a class="help-item" href="https://sancharsaathi.gov.in/sfc/" target="_blank" rel="noopener"><b>👁️ ${esc(t("helpChakshu"))}</b><span>${esc(t("helpChakshuSub"))}</span></a>
       <div class="help-item"><b>🏦 ${esc(t("helpBank"))}</b><span>${esc(t("helpBankSub"))}</span></div>
       <h3 class="section-title">📊 ${esc(t("factsTitle"))}</h3>
-      <div class="facts">${FACTS.map((f) => `<div class="fact"><b>${esc(f.big)}</b><span>${esc(f[lang] || f.en)}</span><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.src)}</a></div>`).join("")}</div>
+      <div class="facts">${FACTS.map((f) => `<div class="fact"><b>${esc(f.big)}</b><span>${esc(pick(f))}</span><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.src)}</a></div>`).join("")}</div>
       <p class="disclaimer">${esc(t("disclaimer"))}</p>
     </section>`;
   }
@@ -155,8 +241,8 @@
   /* ---------- render ---------- */
   function shareTextFor(r) {
     const v = t("v_" + r.verdict);
-    const reasons = r.signals.slice(0, 3).map((s) => "• " + (lang === "hi" ? s.hi : s.en)).join("\n");
-    return `🛡️ ScamShield: "${v}" (${r.score}/100)\n${reasons}\n\n${lang === "hi" ? "OTP/PIN कभी न बताएं। पैसे गए? 1930 पर कॉल करें / cybercrime.gov.in" : "Never share OTP/PIN. Lost money? Call 1930 / cybercrime.gov.in"}`;
+    const reasons = r.signals.slice(0, 3).map((s) => "• " + pick(s)).join("\n");
+    return `⚠️ ${t("alertHead")} — 🛡️ ScamShield: "${v}" (${r.score}/100)${r.scamType ? " · " + t("t_" + r.scamType) : ""}\n${reasons}\n\n${t("alertFoot")} / cybercrime.gov.in\n${t("checkedWith")}: ${appLink()}`;
   }
 
   function render() {
@@ -166,7 +252,9 @@
     document.querySelectorAll(".bottomnav a").forEach((a) => a.classList.toggle("active", a.dataset.route === route));
     document.documentElement.lang = lang;
     document.querySelectorAll("[data-i18n]").forEach((el) => (el.textContent = t(el.dataset.i18n)));
-    $("#langBtn").textContent = t("lang");
+    const sel = $("#langSel"); if (sel) sel.value = lang;
+    document.body.classList.toggle("simple", simple);
+    const sb = $("#simpleBtn"); if (sb) { sb.setAttribute("aria-pressed", String(simple)); sb.title = t("simpleMode"); sb.textContent = simple ? "👓 A+" : "👓"; }
     const chip = $("#syncChip");
     chip.textContent = Api.online ? "☁️ " + t("online") : "📱 " + t("offline");
     chip.className = "chip " + (Api.online ? "chip-ok" : "chip-muted");
@@ -176,18 +264,31 @@
     const text = ($("#msg") || {}).value || state.text;
     state.text = text;
     if (!text.trim()) { $("#msg").focus(); return; }
-    state.busy = true; state.reportOpen = false; state.reportMsg = ""; state.ai = ""; render();
-    state.result = await Api.analyze(text);
+    state.busy = true; state.reportOpen = false; state.reportMsg = ""; state.ai = ""; state.card = null; render();
+    state.result = await Api.analyze(text); state.analyzed = text.slice(0, 4000);
+    if (!state.result.ids) state.result.ids = Detector.extractIds(text).map((n) => ({ kind: n.kind, value: n.value, span: [n.start, n.end] }));
     state.busy = false; render();
+    if (simple) speak(state.result);
     const res = $(".result"); if (res) res.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   document.addEventListener("click", async (e) => {
     const el = e.target.closest("button, a"); if (!el) return;
-    if (el.id === "langBtn") { lang = lang === "en" ? "hi" : "en"; localStorage.setItem("ss_lang", lang); render(); return; }
-    if (el.dataset.ex) { state.text = EXAMPLES[el.dataset.ex]; state.result = null; render(); runCheck(); return; }
+    if (el.id === "simpleBtn") { simple = !simple; localStorage.setItem("ss_simple", simple ? "1" : "0"); render(); if (simple && state.result) speak(state.result); return; }
+    if (el.id === "speakBtn") { speak(state.result); return; }
+    if (el.id === "alertCardBtn") { try { state.card = alertCard(state.result).toDataURL("image/png"); } catch { state.card = null; } render(); const b = $("#alertCardBox"); if (b) b.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+    if (el.id === "shareCard") {
+      const txt = shareTextFor(state.result);
+      try {
+        const blob = await (await fetch(state.card)).blob(); const file = new File([blob], "scamshield-alert.png", { type: "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: txt }); return; }
+      } catch {}
+      window.open(waLink(txt), "_blank", "noopener"); return;
+    }
+    if (el.id === "copyComplaint") { const ta = $("#complaintText"); try { await navigator.clipboard.writeText(ta.value); } catch { ta.select(); document.execCommand && document.execCommand("copy"); } el.textContent = "✅ " + t("copied"); return; }
+    if (el.dataset.ex) { state.text = EXAMPLES[el.dataset.ex]; state.result = null; state.ocr = ""; render(); runCheck(); return; }
     if (el.id === "checkBtn") { runCheck(); return; }
-    if (el.id === "clearBtn") { state.text = ""; state.result = null; render(); return; }
+    if (el.id === "clearBtn") { state.text = ""; state.result = null; state.ocr = ""; state.card = null; render(); return; }
     if (el.id === "pasteBtn") { try { state.text = await navigator.clipboard.readText(); render(); } catch { $("#msg").focus(); } return; }
     if (el.id === "openReport") { state.reportOpen = !state.reportOpen; render(); return; }
     if (el.id === "shareResult") {
@@ -207,10 +308,20 @@
   });
 
   document.addEventListener("submit", async (e) => {
+    if (e.target.id === "lookupForm") {
+      e.preventDefault();
+      const id = String(new FormData(e.target).get("q") || "").trim();
+      const n = Detector.normalizeId(id);
+      if (!n) { state.lookup = { msg: t("lookupBad"), reports: 0 }; render(); return; }
+      const r = await Api.lookup(n.value);
+      state.lookup = !r ? { msg: t("lookupOffline"), reports: 0 } : { reports: r.reports, msg: (r.kind === "upi" ? "UPI " : "📞 ") + r.masked + " — " + (r.reports ? "🚩 " + t("reportedTimes").replace("{n}", r.reports) : t("notReported")) };
+      render(); const lv = $("#lookupId"); if (lv) lv.value = id; return;
+    }
     if (e.target.id !== "reportForm") return;
     e.preventDefault();
     const f = new FormData(e.target);
     const rep = { type: f.get("type"), city: String(f.get("city")).trim(), channel: f.get("channel"), score: state.result ? state.result.score : 0 };
+    if (f.get("countIds") && state.result && state.result.ids) rep.ids = state.result.ids.map((x) => x.value).slice(0, 5);
     localStorage.setItem("ss_city", rep.city);
     const r = await Api.report(rep);
     state.reportOpen = false; state.stats = null;
@@ -218,6 +329,18 @@
     render();
   });
   document.addEventListener("input", (e) => { if (e.target.id === "msg") state.text = e.target.value; });
+  document.addEventListener("change", async (e) => {
+    if (e.target.id === "langSel") { lang = LANGS.includes(e.target.value) ? e.target.value : "en"; localStorage.setItem("ss_lang", lang); render(); return; }
+    if (e.target.id === "ocrFile" && e.target.files && e.target.files[0]) {
+      state.ocr = "⏳ " + t("ocrLoading"); render();
+      try { const text = await Ocr.read(e.target.files[0], lang, (p) => { const s = $("#ocrStatus"); if (s) s.textContent = "⏳ " + t("ocrLoading") + " " + Math.round(p * 100) + "%"; });
+        if (!text.trim()) throw new Error("empty");
+        state.text = text.trim(); state.ocr = "✅ " + state.text.slice(0, 60) + (state.text.length > 60 ? "…" : ""); state.result = null; render(); runCheck();
+      } catch { state.ocr = "⚠️ " + t("ocrFail"); render(); }
+    }
+  });
+  // tap a highlight -> show its reason (tooltips don't work on touch screens)
+  document.addEventListener("focusin", (e) => { const m = e.target.closest && e.target.closest("mark.hl"); const tip = $("#hlTip"); if (m && tip) { tip.textContent = m.dataset.tip; tip.hidden = false; } });
   document.addEventListener("keydown", (e) => { if (e.target.id === "msg" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) runCheck(); });
 
   window.addEventListener("hashchange", () => { if (location.hash.includes("trends")) state.stats = null; render(); window.scrollTo(0, 0); });

@@ -40,10 +40,12 @@ API=$(aws cloudformation describe-stacks --stack-name scamshield --region ap-sou
 curl $API/health
 curl -X POST $API/analyze -H 'content-type: application/json' -d '{"text":"Your KYC will be blocked today, update at http://sbi-kyc.xyz"}'
 curl $API/stats
+curl "$API/lookup?id=9876543210"   # hashed report count for a phone/UPI ID
+NO_REPORT=1 python scripts/e2e_upgrades.py "$API"   # 8 live UI checks (Playwright), no data written
 ```
 Open the SiteUrl on your phone. The header chip should say **☁️ Cloud connected**.
 
-## 3. Keep it up until 2 Dec, then clean up
+## 3. Keep it up until 17 Dec, then clean up
 Everything is serverless and on-demand, so idle cost is about ₹0. To remove it all afterwards:
 ```bash
 aws s3 rm s3://$(aws cloudformation describe-stacks --stack-name scamshield --region ap-south-1 --query "Stacks[0].Outputs[?OutputKey=='SiteBucketName'].OutputValue" --output text) --recursive
@@ -59,7 +61,7 @@ sam delete --stack-name scamshield --region ap-south-1
 | `nodejs22.x` not supported by your SAM CLI | Upgrade the SAM CLI (`pip install -U aws-sam-cli`) |
 
 ### New account without CloudFront yet?
-Brand-new AWS accounts can get `Your account must be verified before you can add new CloudFront resources`. Deploy with the fallback instead. It serves the frontend over **HTTPS through the same API Gateway HTTP API** (`GET /` and `GET /{proxy+}` are proxied to the S3 static website; the API routes are more specific and take priority), so the app and API share one HTTPS origin:
+Brand-new AWS accounts can get `Your account must be verified before you can add new CloudFront resources`. Deploy with the fallback instead. It serves the frontend over **HTTPS through the same API Gateway HTTP API** (`GET /` and `GET /{proxy+}` go to the Lambda, which serves the files from the S3 bucket with a 60 s cache; the API routes are more specific and take priority. The deploy script bundles all scripts into `bundle.js`, so a page load needs only about 4 requests, which fits the 10-concurrent-Lambda limit of new accounts), so the app and API share one HTTPS origin:
 ```bash
 USE_CLOUDFRONT=false bash scripts/deploy.sh
 ```
