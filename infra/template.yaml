@@ -170,13 +170,52 @@ Resources:
             Action: s3:GetObject
             Resource: !Sub ${SiteBucket.Arn}/*
 
+  # HTTPS for the frontend without CloudFront: the HTTP API proxies GET / and GET /{proxy+}
+  # to the S3 website endpoint. API routes (/health, /analyze, ...) are more specific and win.
+  SiteProxyIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Condition: CdnOff
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: HTTP_PROXY
+      IntegrationMethod: GET
+      IntegrationUri: !Sub "http://${SiteBucket}.s3-website.${AWS::Region}.amazonaws.com/{proxy}"
+      PayloadFormatVersion: "1.0"
+  SiteIndexIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Condition: CdnOff
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: HTTP_PROXY
+      IntegrationMethod: GET
+      IntegrationUri: !Sub "http://${SiteBucket}.s3-website.${AWS::Region}.amazonaws.com/index.html"
+      PayloadFormatVersion: "1.0"
+  SiteRootRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Condition: CdnOff
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: GET /
+      Target: !Sub integrations/${SiteIndexIntegration}
+  SiteProxyRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Condition: CdnOff
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: GET /{proxy+}
+      Target: !Sub integrations/${SiteProxyIntegration}
+
 Outputs:
   ApiUrl:
     Description: HTTP API base URL
     Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
   SiteUrl:
     Description: Public app URL (submit this as the live link)
-    Value: !If [CdnOn, !Sub "https://${SiteDistribution.DomainName}", !GetAtt SiteBucket.WebsiteURL]
+    Value: !If [CdnOn, !Sub "https://${SiteDistribution.DomainName}", !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/"]
+  S3WebsiteUrl:
+    Condition: CdnOff
+    Description: Plain-HTTP S3 website endpoint (origin behind the HTTPS API routes)
+    Value: !GetAtt SiteBucket.WebsiteURL
   SiteBucketName:
     Value: !Ref SiteBucket
   DistributionId:

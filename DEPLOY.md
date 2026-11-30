@@ -59,8 +59,8 @@ sam delete --stack-name scamshield --region ap-south-1
 | `nodejs22.x` not supported by your SAM CLI | Upgrade the SAM CLI (`pip install -U aws-sam-cli`) |
 
 ### New account without CloudFront yet?
-Brand-new AWS accounts can get `Your account must be verified before you can add new CloudFront resources`. Deploy with the S3 static-website fallback instead (same Lambda/API/DynamoDB; the site is served over HTTP from S3):
+Brand-new AWS accounts can get `Your account must be verified before you can add new CloudFront resources`. Deploy with the fallback instead. It serves the frontend over **HTTPS through the same API Gateway HTTP API** (`GET /` and `GET /{proxy+}` are proxied to the S3 static website; the API routes are more specific and take priority), so the app and API share one HTTPS origin:
 ```bash
 USE_CLOUDFRONT=false bash scripts/deploy.sh
 ```
-Re-run without the variable once CloudFront is enabled to switch to the HTTPS CloudFront URL.
+The live link is then the API URL itself, e.g. `https://<api-id>.execute-api.ap-south-1.amazonaws.com/`. Re-run without the variable once CloudFront is enabled to switch to the CloudFront URL.

@@ -4,14 +4,14 @@
 A mobile-first web app where anyone can paste a suspicious SMS, WhatsApp message, link or UPI ID and get a transparent scam verdict, with reasons in Hindi and English, a 0–100 risk score and concrete next steps (1930, cybercrime.gov.in, Sanchar Saathi Chakshu). It also includes anonymous reporting that feeds a city-level scam map, a Family mode for WhatsApp warnings, and an offline mode.
 
 ## AWS architecture
-**Live deployment (Round 1):** the app is served from an **Amazon S3 static website**, because CloudFront is pending account verification on our new AWS account. The live stack is **Lambda + HTTP API (API Gateway) + DynamoDB + S3** in ap-south-1 (Mumbai).
-- App: http://scamshield-sitebucket-shrzgquorhp5.s3-website.ap-south-1.amazonaws.com
-- API: https://xdcqn1cta0.execute-api.ap-south-1.amazonaws.com
+**Live deployment (Round 1):** CloudFront is pending account verification on our new AWS account, so the **HTTPS Amazon API Gateway HTTP API** serves both the app (`GET /` and `GET /{proxy+}` proxied to the S3 static website) and the API routes (**Lambda + DynamoDB**), on one HTTPS origin in ap-south-1 (Mumbai).
+- App (HTTPS): https://xdcqn1cta0.execute-api.ap-south-1.amazonaws.com/
+- API: same origin (`/health`, `/analyze`, `/reports`, `/stats`)
 
 The SAM template supports both modes (`UseCloudFront=true|false`). Once CloudFront is enabled on the account, one re-deploy puts the HTTPS CDN with Origin Access Control in front of a private bucket, as shown below.
 
 ```
-Live now:  Phone browser ──HTTP──> S3 static website (public-read objects)
+Live now:  Phone browser ──HTTPS──> API Gateway HTTP API ──(GET /*)──> S3 static website
 Target:    Phone browser ──HTTPS──> CloudFront ──OAC──> S3 (private, static site)
       │
       └──fetch──> API Gateway (HTTP API, throttled) ──> Lambda (Node.js 22, arm64) ──> DynamoDB (on-demand)
