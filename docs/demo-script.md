@@ -1,21 +1,76 @@
-# Demo Video Script — ScamShield (target 2:45, hard limit < 3:00)
+# ScamShield Demo Script v2
 
-**Setup:** phone-sized browser window (or a real phone screen recording) on the live CloudFront URL. Keep the AWS console open in a second tab showing the DynamoDB table and the Lambda function. Read the voiceover at a calm pace.
+**For:** Techfest IIT Bombay × AWS Campus to Cloud, Round 1
+**Readers:** Nikitha Bharath (and Nanditha Bharath)
+**Target length:** about 2:40 when read at a natural pace (380 words)
+**Hard limit:** keep the finished video under 3:00
+**Live app:** https://xdcqn1cta0.execute-api.ap-south-1.amazonaws.com/
 
-| Time | On screen | Voiceover |
-|---|---|---|
-| **0:00–0:20** · Hook | Show the electricity-disconnection SMS on a phone | "My mother got this message: 'Your electricity will be cut tonight at 9:30, call our officer.' It's fake. Messages like this are why Indians lost **₹22,845 crore** to cyber fraud in 2024, three times more than the year before, according to the Ministry of Home Affairs." |
-| **0:20–0:35** · Who | ScamShield home screen | "The people targeted are our parents, grandparents and first-time smartphone users. They don't know in the moment whether a message is real, or that the 1930 helpline exists. So we built **ScamShield**." |
-| **0:35–1:10** · Live demo 1 | Paste the electricity SMS → **Check message** → red "Likely scam", 71/100 | "Just paste the message. In under a second, a Lambda function on AWS runs 16 scam rules. Likely scam, 71 out of 100. And it shows *why*: the electricity-cut threat, a personal number to call, panic urgency. Each reason shows the exact words that triggered it. Then it tells you what to do: don't call, never share OTP, and if you lost money, call 1930." |
-| **1:10–1:30** · Live demo 2 | Tap **KYC block** example → look-alike link signal. Then tap **Real OTP SMS** → green "Looks safe" | "Links are checked too. This one *looks* like SBI but it's `sbi-kyc-update.xyz`, a look-alike. And a genuine bank OTP message correctly shows as safe, so it doesn't cry wolf." |
-| **1:30–1:45** · Hindi | Tap **हिंदी** → digital-arrest example | "One tap switches everything to Hindi. Here's a 'digital arrest' call script. Police and CBI never arrest anyone on a video call. There were 1.2 lakh such cases in 2024." |
-| **1:45–2:05** · Report + map | **Report this scam** → Bengaluru → submit → **Scam map** tab, red Bengaluru bubble | "Users can report anonymously. We store only the scam type and city, never the message, in DynamoDB. That feeds a live scam map by city. The grey bubbles are clearly-labelled sample data, and the red one is the report we just made." |
-| **2:05–2:20** · Family mode | **Family** tab → **Share on WhatsApp** | "Family mode: one tap sends a simple Hindi-English warning to the family WhatsApp group, where these scams actually spread." |
-| **2:20–2:35** · AWS + offline | Quick cut to the architecture diagram from the README / AWS console. Then show the "Offline mode" chip | "It's fully serverless on AWS in Mumbai: CloudFront and S3 for the app, API Gateway, Lambda and DynamoDB for the backend, all deployed with one SAM command. And if the network drops, the same detector runs right on the phone, so it keeps working." |
-| **2:35–2:50** · Impact / why care | Help screen: 1930 button and facts | "Official data shows reporting fast through 1930 has already saved ₹5,489 crore. ScamShield puts that one step away at the exact moment someone is about to click. Pause, paste, protect. Thank you." |
+Read as if you are talking to a friend. First person, plain words. Pause half a second at each numbered break. If you record one continuous file, those pauses help us line up the pictures. You can also send one voice note per segment.
 
-## Recording checklist
-- [ ] Clear `localStorage` first so the map shows "1 real" after the live report
-- [ ] Zoom the browser to 110–125% so text is readable on video
-- [ ] Record at 1080p. Upload to YouTube or Drive as **Public / Anyone with the link**, and check the link works in an incognito window
-- [ ] Final length under 3:00
+A sourced statistic is in segment 1 (and a second in segment 11). Source, verified 30 Nov 2026: Press Information Bureau, 11 Feb 2026, citing the Ministry of Home Affairs / I4C in a Rajya Sabha reply ([PIB PRID 2226441](https://www.pib.gov.in/PressReleseDetailm.aspx?PRID=2226441)). In 2025, 24,02,579 financial-fraud complaints were reported on the National Cybercrime Reporting Portal, with losses of ₹22,495 crore. By 31 Dec 2025, quick reporting through CFCFRMS / 1930 had saved more than ₹8,189 crore in more than 23.61 lakh complaints. The spoken lines use rounded, easy-to-say figures: “more than twenty-four lakh” and “over twenty-two thousand crore”; “more than eight thousand crore.”
+
+---
+
+## 1. Intro and the problem
+**On screen:** Title, then a fake KYC SMS. (~22 seconds)
+
+I'm Nikitha, and with my sister Nanditha we built ScamShield. Indian families get messages like this every day: your account will be blocked, update your KYC now. In 2025 they reported more than twenty-four lakh financial frauds, with losses of over twenty-two thousand crore rupees, according to the Ministry of Home Affairs.
+
+## 2. Who it's for
+**On screen:** The live ScamShield home screen, in English. (~15 seconds)
+
+Those hurt most are our parents, grandparents, and first-time smartphone users. They often can't tell if a message is real, or that 1930 exists. So we built a simple tool, in the language they already speak.
+
+## 3. Live demo — KYC, verdict, highlights
+**On screen:** Paste the KYC example, tap Check, show the verdict and highlighted words, tap one highlight. (~20 seconds)
+
+Watch. I paste a KYC scam — your SBI account will be blocked today, with a fake link. I tap Check. In under a second: likely scam, with a clear risk score. The triggering words are highlighted. Tap one, and it tells you why — then what to do next.
+
+## 4. Kannada and Tamil
+**On screen:** Switch the language menu to Kannada and run the Kannada example; then Tamil. (~13 seconds)
+
+One menu switches the app to Kannada or Tamil, along with Hindi and English. Here's a scam in Kannada, and another in Tamil — same clear verdict, in the language our families use.
+
+## 5. UPI and phone lookup
+**On screen:** Look up a UPI ID, then a phone number. (~16 seconds)
+
+You can check a UPI ID or phone number against reports from other users. Only a scrambled code is stored, never the real ID, so it stays private. If others have reported it, you'll see that right away.
+
+## 6. Screenshot check
+**On screen:** Upload a screenshot of a scam SMS; the app reads it and checks it. (~9 seconds)
+
+Can't copy the text from a chat? Just upload a screenshot. ScamShield reads the words and checks them the same way.
+
+## 7. One-tap 1930 and cybercrime.gov.in
+**On screen:** After a scam result, the Call 1930 and cybercrime.gov.in buttons, plus the ready-to-copy complaint. (~9 seconds)
+
+If it's a scam, one tap calls 1930, and another opens cybercrime.gov.in. A ready-to-copy complaint means reporting takes seconds, not hours.
+
+## 8. Simple mode and read-aloud
+**On screen:** Tap the glasses button; bigger text appears; tap Read aloud. (~10 seconds)
+
+For our grandparents, there's a simple mode: bigger text, higher contrast, and a button that reads the result out loud, slowly and clearly.
+
+## 9. WhatsApp alert card
+**On screen:** Generate the scam-alert card and show the WhatsApp share button. (~9 seconds)
+
+And with one tap, you can share a scam-alert card on WhatsApp, so the whole family is warned before anyone clicks.
+
+## 10. AWS architecture
+**On screen:** Architecture card — S3, API Gateway, Lambda, DynamoDB, Free Tier, hashing. (~19 seconds)
+
+ScamShield runs serverless on AWS in Mumbai, on the Free Tier. The website is on S3, served over HTTPS by API Gateway. Lambda runs the checks; reports go to DynamoDB. UPI IDs and phone numbers are hashed, so raw values never sit in our database.
+
+## 11. Impact and next steps
+**On screen:** Help page with 1930 and the official figures, then the closing card. (~18 seconds)
+
+Reporting quickly through 1930 had already saved more than eight thousand crore rupees by the end of 2025, according to official data. Next, more Indian languages, and a way to warn a whole neighbourhood, not just one household. Pause, paste, protect. Thank you.
+
+---
+
+## Recording tips
+
+1. Sit in a quiet room, hold the phone about 15–20 cm from your mouth, and speak a little slower than a normal chat — calm, clear, and warm, as if you are explaining it to your parents.
+2. Pause for half a second at the end of each numbered segment (or send one voice note per segment). If a line trips you, pause and say that segment again; we will use the clean take.
+3. You do not have to record if you would rather use an AI voice. We also prepared short voice samples and a full AI-narrated cut for you to compare.
