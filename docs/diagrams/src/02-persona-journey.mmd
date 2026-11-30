@@ -1,0 +1,18 @@
+flowchart TB
+  classDef step fill:#FFFFFF,stroke:#1B2A4A,stroke-width:2px,color:#1B2A4A
+  classDef worry fill:#FBE3E3,stroke:#D64545,stroke-width:2px,color:#7A1414
+  classDef calm fill:#E2F4E8,stroke:#2E9E5B,stroke-width:2px,color:#14532D
+  classDef act fill:#FFF1E0,stroke:#FF8C1A,stroke-width:2px,color:#7A3E00
+  subgraph S1["① The message arrives"]
+    direction LR
+    a1["📱 9:10 am — SMS:<br/>“Your SBI YONO account will be<br/>blocked today. Update your PAN KYC:<br/>sbi-kyc-update.xyz/login”"]:::worry --> a2["😟 Panic: pension account?<br/>Link looks official"]:::worry
+  end
+  subgraph S2["② Five-second check"]
+    direction LR
+    b1["👆 Opens the ScamShield link<br/>her grandson shared<br/>(Simple mode on)"]:::step --> b2["📋 Pastes the SMS<br/>or uploads a screenshot"]:::step --> b3["🚨 Likely scam · big verdict<br/>🔊 read aloud in Kannada"]:::calm
+  end
+  subgraph S3["③ Understand and act"]
+    direction LR
+    c1["🔍 Highlights: “blocked today”,<br/>“KYC”, fake sbi-…xyz site"]:::calm --> c2["🙅 Does NOT click.<br/>Opens bank app directly"]:::calm --> c3["📵 Reports number on Chakshu<br/>💬 Sends alert card to family group"]:::act
+  end
+  S1 --> S2 --> S3

@@ -1,0 +1,29 @@
+flowchart LR
+  classDef user fill:#FFFFFF,stroke:#1B2A4A,stroke-width:2px,color:#1B2A4A
+  classDef aws fill:#FFF1E0,stroke:#FF8C1A,stroke-width:2px,color:#1B2A4A
+  classDef data fill:#E6F6F3,stroke:#0F9D8A,stroke-width:2px,color:#0B4F46
+  classDef off fill:#F1F2F5,stroke:#9AA7BD,stroke-width:1px,stroke-dasharray:5 4,color:#5B6577
+  classDef dev fill:#EAF1FB,stroke:#1B2A4A,stroke-width:1px,color:#1B2A4A
+
+  U["📱 <b>Browser</b><br/>phone or laptop<br/>HTML · CSS · bundled JS"]:::user
+  OFF["📴 <b>Offline fallback</b><br/>same detector.js on-device<br/>reports queued in localStorage"]:::off
+  subgraph AWS["☁️  AWS Free Tier · ap-south-1 (Mumbai) · deployed with AWS SAM"]
+    APIGW["<b>Amazon API Gateway</b><br/>HTTP API · HTTPS<br/>throttle 10 rps · burst 20"]:::aws
+    L["<b>AWS Lambda</b><br/>Node.js 22 · arm64 · 256 MB<br/>one function for all routes<br/>rule-based detector"]:::aws
+    S3[("<b>Amazon S3</b><br/>static frontend files")]:::data
+    DDB[("<b>Amazon DynamoDB</b><br/>on-demand · SSE · TTL 180 days<br/>anonymous reports + hashed ID counters")]:::data
+    CW["<b>Amazon CloudWatch Logs</b><br/>errors only · 7-day retention"]:::aws
+    BR["<b>Amazon Bedrock</b> · Nova Lite<br/>POST /explain · flag OFF"]:::off
+    CF["<b>Amazon CloudFront + OAC</b><br/>in template · waiting on<br/>account verification"]:::off
+  end
+  SAM["🧩 <b>AWS SAM / CloudFormation</b><br/>infra/template.yaml<br/>scripts/deploy.sh (one command)"]:::dev
+
+  U ==>|"HTTPS · one origin"| APIGW
+  APIGW ==>|"GET / · GET /{proxy+}<br/>/analyze /reports /stats<br/>/lookup /health"| L
+  L -->|"static files<br/>60 s cache"| S3
+  L -->|"Put · Query<br/>UpdateItem ADD · GetItem"| DDB
+  L -->|"error logs"| CW
+  L -.->|"optional"| BR
+  CF -.->|"future CDN front door"| S3
+  U -.->|"API unreachable"| OFF
+  SAM -.-> APIGW

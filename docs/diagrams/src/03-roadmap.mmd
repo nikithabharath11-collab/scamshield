@@ -1,0 +1,8 @@
+flowchart LR
+  classDef now fill:#E2F4E8,stroke:#2E9E5B,stroke-width:2px,color:#14532D
+  classDef next fill:#FFF1E0,stroke:#FF8C1A,stroke-width:2px,color:#7A3E00
+  classDef later fill:#EAF1FB,stroke:#1B2A4A,stroke-width:2px,color:#1B2A4A
+  N["✅ NOW · Round 1 (live)<br/>• 16 rules + link forensics<br/>• EN · HI · KN · TA<br/>• Hashed UPI/phone lookup<br/>• 1930 / NCRP / Chakshu one-tap<br/>• Simple mode + read-aloud<br/>• Screenshot OCR · offline mode"]:::now
+  X["🔜 NEXT<br/>• Telugu, Marathi, Bengali<br/>• Voice input for low-literacy users<br/>• Crowd-sourced rule updates<br/>• Normalised city list for the map<br/>• CloudFront CDN once account is verified"]:::next
+  L["🚀 LATER<br/>• WhatsApp chatbot front-end<br/>• Optional ML / Bedrock second opinion<br/>• Neighbourhood-level warnings<br/>• Awareness drives with colleges & RWAs"]:::later
+  N --> X --> L

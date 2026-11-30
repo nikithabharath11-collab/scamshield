@@ -1,0 +1,25 @@
+sequenceDiagram
+  autonumber
+  participant B as 📱 Browser (app.js)
+  participant G as API Gateway (HTTP API)
+  participant L as Lambda (index.js)
+  participant D as detector.js (in memory)
+  participant DB as DynamoDB
+  B->>G: POST /analyze { text } over HTTPS
+  G->>L: invoke (throttled 10 rps / burst 20)
+  alt text longer than 4,000 chars
+    L-->>B: 413 "text too long"
+  end
+  L->>D: analyze(text)
+  D-->>L: verdict, score, signals, links, advice
+  L->>D: extractIds(text)
+  D-->>L: phones / UPI IDs (max 5)
+  loop each ID
+    Note over L: hash = HMAC-SHA256(kind:value, ID_SALT)
+    L->>DB: GetItem pk = ID#35;hash, sk = COUNT
+    DB-->>L: reports, lastReportedAt
+  end
+  L-->>G: 200 JSON + idReports (masked IDs only)
+  G-->>B: response
+  Note over L: Message text is never stored or logged
+  Note over B,G: API down? the same detector.js runs in the browser

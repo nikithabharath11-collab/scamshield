@@ -1,0 +1,40 @@
+{
+ "theme": "base",
+ "themeVariables": {
+  "fontFamily": "Inter, 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Kannada', 'Noto Sans Tamil', sans-serif",
+  "fontSize": "16px",
+  "primaryColor": "#EAF1FB",
+  "primaryBorderColor": "#1B2A4A",
+  "primaryTextColor": "#1B2A4A",
+  "lineColor": "#1B2A4A",
+  "secondaryColor": "#FFF1E0",
+  "tertiaryColor": "#E6F6F3",
+  "clusterBkg": "#F5F7FB",
+  "clusterBorder": "#9AA7BD",
+  "actorBkg": "#1B2A4A",
+  "actorTextColor": "#FFFFFF",
+  "actorBorder": "#1B2A4A",
+  "signalColor": "#1B2A4A",
+  "signalTextColor": "#1B2A4A",
+  "noteBkgColor": "#FFF1E0",
+  "noteBorderColor": "#FF8C1A",
+  "activationBkgColor": "#E6F6F3",
+  "activationBorderColor": "#0F9D8A",
+  "edgeLabelBackground": "#FFFFFF"
+ },
+ "flowchart": {
+  "curve": "basis",
+  "padding": 18,
+  "nodeSpacing": 40,
+  "rankSpacing": 55,
+  "htmlLabels": true,
+  "wrappingWidth": 420
+ },
+ "sequence": {
+  "mirrorActors": false,
+  "boxMargin": 8,
+  "messageFontSize": 15,
+  "actorFontSize": 15,
+  "noteFontSize": 14
+ }
+}

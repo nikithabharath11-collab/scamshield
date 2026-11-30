@@ -1,0 +1,15 @@
+flowchart LR
+  classDef raw fill:#FBE3E3,stroke:#D64545,stroke-width:2px,color:#7A1414
+  classDef proc fill:#FFFFFF,stroke:#1B2A4A,stroke-width:2px,color:#1B2A4A
+  classDef safe fill:#E2F4E8,stroke:#2E9E5B,stroke-width:2px,color:#14532D
+  classDef store fill:#E6F6F3,stroke:#0F9D8A,stroke-width:2px,color:#0B4F46
+  classDef never fill:#F1F2F5,stroke:#9AA7BD,stroke-dasharray:5 4,color:#5B6577
+
+  M["Message text<br/>“…pay fee to kyc.help@ybl<br/>or call 9876543210”"]:::raw --> X["extractIds()<br/>finds phone + UPI ID"]:::proc
+  X --> NZ["normalizeId()<br/>phone → 10 digits<br/>UPI → lower-case"]:::proc
+  NZ --> H["HMAC-SHA256<br/>key = per-stack ID_SALT<br/>(kind:value) → 40 hex chars"]:::proc
+  H -->|"opt-in report: ADD 1<br/>check / lookup: GetItem"| DB[("DynamoDB item<br/>pk = ID#‹hash› · sk = COUNT<br/>reports (atomic ADD) · lastAt · TTL")]:::store
+  NZ --> MK["maskId()<br/>98XXXXXX10 · ky***@ybl"]:::safe
+  MK --> UI["Shown in UI & complaint<br/>masked only"]:::safe
+  M -.->|"analysed in memory only"| NV["❌ Never stored · never logged<br/>message text, raw phone, raw UPI ID"]:::never
+  R["Opt-in report<br/>type (enum) · city ≤ 40 chars<br/>channel (enum) · score"]:::proc --> DB2[("DynamoDB item<br/>pk = REPORT · sk = time#uuid<br/>TTL 180 days")]:::store
