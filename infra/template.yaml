@@ -15,8 +15,16 @@ Parameters:
     Default: apac.amazon.nova-lite-v1:0
     Description: Bedrock model / inference profile used when EnableBedrock=true (must be enabled in your account).
 
+  UseCloudFront:
+    Type: String
+    AllowedValues: ["false", "true"]
+    Default: "true"
+    Description: Serve the site via CloudFront (true) or directly from an S3 static website (false, fallback for accounts where CloudFront is not yet enabled).
+
 Conditions:
   BedrockOn: !Equals [!Ref EnableBedrock, "true"]
+  CdnOn: !Equals [!Ref UseCloudFront, "true"]
+  CdnOff: !Equals [!Ref UseCloudFront, "false"]
 
 Globals:
   Function:
@@ -90,15 +98,20 @@ Resources:
     Properties:
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
-        BlockPublicPolicy: true
+        BlockPublicPolicy: !If [CdnOn, true, false]
         IgnorePublicAcls: true
-        RestrictPublicBuckets: true
+        RestrictPublicBuckets: !If [CdnOn, true, false]
+      WebsiteConfiguration: !If
+        - CdnOff
+        - { IndexDocument: index.html, ErrorDocument: index.html }
+        - !Ref AWS::NoValue
       BucketEncryption:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
 
   SiteOAC:
     Type: AWS::CloudFront::OriginAccessControl
+    Condition: CdnOn
     Properties:
       OriginAccessControlConfig:
         Name: !Sub ${AWS::StackName}-oac
@@ -108,6 +121,7 @@ Resources:
 
   SiteDistribution:
     Type: AWS::CloudFront::Distribution
+    Condition: CdnOn
     Properties:
       DistributionConfig:
         Enabled: true
@@ -131,6 +145,7 @@ Resources:
 
   SiteBucketPolicy:
     Type: AWS::S3::BucketPolicy
+    Condition: CdnOn
     Properties:
       Bucket: !Ref SiteBucket
       PolicyDocument:
@@ -143,16 +158,28 @@ Resources:
               StringEquals:
                 AWS:SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}
 
+  PublicSiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: CdnOff
+    Properties:
+      Bucket: !Ref SiteBucket
+      PolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal: "*"
+            Action: s3:GetObject
+            Resource: !Sub ${SiteBucket.Arn}/*
+
 Outputs:
   ApiUrl:
     Description: HTTP API base URL
     Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
   SiteUrl:
     Description: Public app URL (submit this as the live link)
-    Value: !Sub https://${SiteDistribution.DomainName}
+    Value: !If [CdnOn, !Sub "https://${SiteDistribution.DomainName}", !GetAtt SiteBucket.WebsiteURL]
   SiteBucketName:
     Value: !Ref SiteBucket
   DistributionId:
-    Value: !Ref SiteDistribution
+    Value: !If [CdnOn, !Ref SiteDistribution, "none"]
   TableName:
     Value: !Ref ReportsTable

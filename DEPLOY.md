@@ -57,3 +57,10 @@ sam delete --stack-name scamshield --region ap-south-1
 | CloudFront URL shows AccessDenied for a few minutes | The distribution is still deploying, so wait 5–10 min |
 | App says "Offline mode" on the live site | Check that `config.js` in the bucket has the right `apiBase`, and that `curl $API/health` works |
 | `nodejs22.x` not supported by your SAM CLI | Upgrade the SAM CLI (`pip install -U aws-sam-cli`) |
+
+### New account without CloudFront yet?
+Brand-new AWS accounts can get `Your account must be verified before you can add new CloudFront resources`. Deploy with the S3 static-website fallback instead (same Lambda/API/DynamoDB; the site is served over HTTP from S3):
+```bash
+USE_CLOUDFRONT=false bash scripts/deploy.sh
+```
+Re-run without the variable once CloudFront is enabled to switch to the HTTPS CloudFront URL.

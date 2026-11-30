@@ -9,6 +9,7 @@ cd "$(dirname "$0")/.."
 STACK="${STACK_NAME:-scamshield}"
 REGION="${AWS_REGION:-ap-south-1}"
 ENABLE_BEDROCK="${ENABLE_BEDROCK:-false}"
+USE_CLOUDFRONT="${USE_CLOUDFRONT:-true}"   # set false if CloudFront is not yet enabled on a new account
 
 for bin in aws sam node; do command -v "$bin" >/dev/null || { echo "❌ '$bin' not found — see DEPLOY.md"; exit 1; }; done
 aws sts get-caller-identity --region "$REGION" >/dev/null || { echo "❌ AWS credentials not configured (run: aws configure)"; exit 1; }
@@ -21,7 +22,7 @@ echo "▶ 2/5 Build + deploy backend & infra (stack: $STACK, region: $REGION, be
 sam build --template-file infra/template.yaml --build-dir .aws-sam/build
 sam deploy --template-file .aws-sam/build/template.yaml --stack-name "$STACK" --region "$REGION" \
   --resolve-s3 --capabilities CAPABILITY_IAM --no-confirm-changeset --no-fail-on-empty-changeset \
-  --parameter-overrides "EnableBedrock=$ENABLE_BEDROCK"
+  --parameter-overrides "EnableBedrock=$ENABLE_BEDROCK" "UseCloudFront=$USE_CLOUDFRONT"
 
 out() { aws cloudformation describe-stacks --stack-name "$STACK" --region "$REGION" --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
 API_URL="$(out ApiUrl)"; SITE_URL="$(out SiteUrl)"; BUCKET="$(out SiteBucketName)"; DIST="$(out DistributionId)"
@@ -35,7 +36,7 @@ CFG
 
 echo "▶ 4/5 Upload to s3://$BUCKET and invalidate CloudFront"
 aws s3 sync "$STAGE/" "s3://$BUCKET/" --delete --region "$REGION" --cache-control "public,max-age=300"
-aws cloudfront create-invalidation --distribution-id "$DIST" --paths "/*" >/dev/null
+if [ "$DIST" != "none" ]; then aws cloudfront create-invalidation --distribution-id "$DIST" --paths "/*" >/dev/null; fi
 rm -rf "$STAGE"
 
 echo "▶ 5/5 Smoke test"
