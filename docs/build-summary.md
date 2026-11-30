@@ -4,8 +4,15 @@
 A mobile-first web app where anyone can paste a suspicious SMS, WhatsApp message, link or UPI ID and get a transparent scam verdict, with reasons in Hindi and English, a 0–100 risk score and concrete next steps (1930, cybercrime.gov.in, Sanchar Saathi Chakshu). It also includes anonymous reporting that feeds a city-level scam map, a Family mode for WhatsApp warnings, and an offline mode.
 
 ## AWS architecture
+**Live deployment (Round 1):** the app is served from an **Amazon S3 static website**, because CloudFront is pending account verification on our new AWS account. The live stack is **Lambda + HTTP API (API Gateway) + DynamoDB + S3** in ap-south-1 (Mumbai).
+- App: http://scamshield-sitebucket-shrzgquorhp5.s3-website.ap-south-1.amazonaws.com
+- API: https://xdcqn1cta0.execute-api.ap-south-1.amazonaws.com
+
+The SAM template supports both modes (`UseCloudFront=true|false`). Once CloudFront is enabled on the account, one re-deploy puts the HTTPS CDN with Origin Access Control in front of a private bucket, as shown below.
+
 ```
-Phone browser ──HTTPS──> CloudFront ──OAC──> S3 (private, static site)
+Live now:  Phone browser ──HTTP──> S3 static website (public-read objects)
+Target:    Phone browser ──HTTPS──> CloudFront ──OAC──> S3 (private, static site)
       │
       └──fetch──> API Gateway (HTTP API, throttled) ──> Lambda (Node.js 22, arm64) ──> DynamoDB (on-demand)
                                                              └──(optional flag)──> Amazon Bedrock (Nova Lite)
@@ -13,8 +20,8 @@ Phone browser ──HTTPS──> CloudFront ──OAC──> S3 (private, static
 
 | AWS service | How we use it | Why this choice |
 |---|---|---|
-| **Amazon S3** | Private bucket holding the static frontend (HTML/CSS/JS, no build step) | Cheapest, simplest static hosting. Block Public Access stays on. |
-| **Amazon CloudFront** | HTTPS CDN in front of S3 using Origin Access Control; PriceClass_200 includes Indian edge locations | Fast loads on mobile networks, free TLS, and S3 is never public |
+| **Amazon S3** | Holds the static frontend (HTML/CSS/JS, no build step). Live now as an S3 static website; with CloudFront it becomes a private bucket with Block Public Access on. | Cheapest, simplest static hosting |
+| **Amazon CloudFront** *(pending account verification)* | HTTPS CDN in front of S3 using Origin Access Control; PriceClass_200 includes Indian edge locations. Defined in the template and switched on with `UseCloudFront=true`. | Fast loads on mobile networks, free TLS, and S3 is never public |
 | **Amazon API Gateway (HTTP API)** | 5 routes: `GET /health`, `POST /analyze`, `POST /reports`, `GET /stats`, `POST /explain` | About 70% cheaper than REST APIs. Built-in CORS, plus throttling (10 rps / burst 20) to protect the Free plan |
 | **AWS Lambda** | One Node.js function: rule-based detector, report validation, stats aggregation | No servers to run, pay-per-request. arm64 for lower cost. No npm dependencies, because AWS SDK v3 ships in the runtime. |
 | **Amazon DynamoDB** | On-demand table: `pk="REPORT"`, `sk="<ISO time>#<uuid>"`, TTL 180 days, SSE on | Serverless and free-tier friendly. Newest reports come back in one Query with no Scan. TTL keeps data minimal. |
@@ -35,7 +42,7 @@ Phone browser ──HTTPS──> CloudFront ──OAC──> S3 (private, static
 2. **Detector first, test-driven:** wrote realistic scam and genuine messages, including real-style bank OTP and credit SMS and family chats, then tuned rules and weights until every scam case was flagged and every genuine case was "safe".
 3. **Lambda handler + local dev server:** `scripts/dev-server.js` runs the *real* handler behind `/api` with a file-based store, so the full stack runs without AWS.
 4. **Frontend:** vanilla JS (no build step, under 100 KB total), mobile-first, a Hindi/English dictionary, and large tap targets for elders.
-5. **Infra as code:** SAM template checked with `cfn-lint` and `sam validate`, and `sam build` tested locally. One deploy script handles stack deploy, config injection, S3 sync, CloudFront invalidation and smoke tests.
+5. **Infra as code:** SAM template checked with `cfn-lint` and `sam validate`, and `sam build` tested locally. One deploy script handles stack deploy, config injection, S3 sync, CloudFront invalidation (when CloudFront is on) and smoke tests. A `USE_CLOUDFRONT=false` fallback deploys the S3 static website instead.
 6. **QA:** 23 automated tests (`npm test`) plus a Playwright happy-path script (`scripts/screenshots.py`) that checks a message, submits a report, verifies it shows on the map, switches to Hindi, and repeats with the API down (offline mode). The same script captures all screenshots.
 
 ## Testing summary
