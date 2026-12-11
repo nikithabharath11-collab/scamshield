@@ -5,15 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="description" content="ScamShield — paste a suspicious SMS, WhatsApp message, link or UPI ID and get a clear scam verdict in English, Hindi, Kannada or Tamil." />
+  <link rel="canonical" href="/" />
+  <meta property="og:title" content="ScamShield · Check SMS, WhatsApp and UPI scams" />
+  <meta property="og:description" content="Paste a suspicious SMS, WhatsApp message, link or UPI ID. Get a plain-language scam verdict in English, Hindi, Kannada or Tamil, plus what to do next — including 1930." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="/" />
   <title>ScamShield · स्कैमशील्ड</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <a class="skip" href="#app">Skip to content</a>
   <header class="topbar">
     <a href="#/" class="brand"><img src="favicon.svg" alt="" width="28" height="28" /><span data-i18n="appName">ScamShield</span></a>
     <div class="topbar-right">
       <span id="syncChip" class="chip chip-muted"></span>
+      <button id="testBtn" class="btn-lang" type="button" aria-pressed="false" aria-label="Test mode: do not add this check to public stats">Test</button>
       <button id="simpleBtn" class="btn-lang" type="button" aria-pressed="false" aria-label="Simple mode: big text, high contrast, read aloud">👓</button>
       <select id="langSel" class="btn-lang" aria-label="Language / भाषा / ಭಾಷೆ / மொழி">
         <option value="en">English</option><option value="hi">हिंदी</option><option value="kn">ಕನ್ನಡ</option><option value="ta">தமிழ்</option>

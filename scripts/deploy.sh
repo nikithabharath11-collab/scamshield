@@ -33,6 +33,14 @@ cp -R frontend/. "$STAGE/"
 cat > "$STAGE/config.js" <<CFG
 window.SS_CONFIG = { apiBase: "$API_URL", explainEnabled: $ENABLE_BEDROCK };
 CFG
+base="${SITE_URL%/}"
+printf '%s\n' "User-agent: *" "Allow: /" "" "Sitemap: ${base}/sitemap.xml" "" > "$STAGE/robots.txt"
+cat > "$STAGE/sitemap.xml" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${base}/</loc><changefreq>weekly</changefreq></url>
+</urlset>
+EOF
 # Bundle all <script src> files into one (fewer requests: new AWS accounts allow only 10 concurrent Lambdas,
 # and without CloudFront every static file is served through the function).
 node -e '
