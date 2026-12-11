@@ -5,13 +5,24 @@
   const LANGS = ["en", "hi", "kn", "ta"];
   let lang = LANGS.includes(localStorage.getItem("ss_lang")) ? localStorage.getItem("ss_lang") : "en";
   let simple = localStorage.getItem("ss_simple") === "1";
+  let testMode = false;
+  try { testMode = sessionStorage.getItem("ss_test") === "1"; } catch {}
   const pick = (o) => (o && (o[lang] || o.en)) || "";
   const LOCALE = { en: "en-IN", hi: "hi-IN", kn: "kn-IN", ta: "ta-IN" };
   const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k;
   const CITIES = ["Bengaluru", "Hyderabad", "Delhi", "Mumbai", "Pune", "Chennai", "Kolkata", "Jaipur", "Lucknow", "Patna", "Ahmedabad", "Kochi", "Indore", "Bhubaneswar", "Guwahati"];
   const CHANNELS = ["sms", "whatsapp", "call", "link", "email", "other"];
 
-  const state = { text: "", analyzed: "", result: null, busy: false, reportOpen: false, reportMsg: "", stats: null, ai: "", lookup: null, ocr: "", card: null };
+  const state = { text: "", analyzed: "", result: null, busy: false, reportOpen: false, reportMsg: "", stats: null, ai: "", lookup: null, ocr: "", card: null, testMode, live: null, liveTried: false };
+  const DEMOS = {
+    fastag: "Your FASTag is deactivated. Recharge now to avoid penalty bit.ly/3xFtag",
+    otp: "I sent a 6 digit code to your phone by mistake, can you forward it?",
+    papa: "Hi Papa, this is my new number. Please send ₹15,000 to this UPI sonu@ybl and don't call my old number.",
+    spoof: "S B I account bl0cked. Update K Y C now h t t p s://onlinesbi.sbi.secure-kyc.com/login",
+    job: "Part time job! Earn Rs 3000 daily by liking YouTube videos. Prepaid task bonus. Join telegram task group t.me/earnfast",
+    safe: "Rs 1,200 credited to your a/c XX1234 on 28-Nov. Avl bal Rs 5,430. -SBI",
+    gray: "Your reward points expire tomorrow. Redeem them in the app when free.",
+  };
 
   /* ---------- Explainability: highlight the exact triggering words ---------- */
   function highlighted(text, signals) {
@@ -59,21 +70,44 @@
   function alertCard(r) {
     const c = document.createElement("canvas"); c.width = 1080; c.height = 1080;
     const ctx = c.getContext("2d"); const F = '"Noto Sans","Noto Sans Devanagari","Noto Sans Kannada","Noto Sans Tamil",system-ui,sans-serif';
-    const g = ctx.createLinearGradient(0, 0, 0, 1080); g.addColorStop(0, r.verdict === "safe" ? "#166534" : "#b91c1c"); g.addColorStop(1, "#0f172a");
+    const g = ctx.createLinearGradient(0, 0, 1080, 1080); g.addColorStop(0, r.verdict === "safe" ? "#14532d" : "#7f1d1d"); g.addColorStop(1, "#0f172a");
     ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1080);
-    ctx.fillStyle = "#fff"; ctx.font = "800 84px " + F; ctx.fillText((r.verdict === "safe" ? "✅ " : "⚠️ ") + t("alertHead"), 70, 150);
-    ctx.font = "700 54px " + F; ctx.fillStyle = "#fde68a"; ctx.fillText(t("v_" + r.verdict) + " · " + r.score + "/100", 70, 240);
-    if (r.scamType) { ctx.fillStyle = "#fff"; ctx.font = "600 44px " + F; ctx.fillText(t("t_" + r.scamType), 70, 310); }
-    ctx.font = "400 38px " + F; ctx.fillStyle = "#f1f5f9"; let y = 400;
-    for (const s of r.signals.slice(0, 3)) { y = wrap(ctx, "• " + pick(s), 70, y, 940, 50, 3) + 18; }
-    ctx.fillStyle = "#fff"; ctx.fillRect(70, 860, 940, 4);
-    ctx.font = "700 40px " + F; wrap(ctx, t("alertFoot"), 70, 930, 940, 50, 2);
-    ctx.font = "400 30px " + F; ctx.fillStyle = "#cbd5e1"; ctx.fillText("🛡️ " + t("checkedWith") + " · " + location.host, 70, 1040);
+    ctx.fillStyle = "#fde68a"; ctx.font = "700 36px " + F; ctx.fillText(t("protectFamily").toUpperCase(), 70, 110);
+    ctx.fillStyle = "#fff"; ctx.font = "800 72px " + F; ctx.fillText((r.verdict === "safe" ? "✅ " : "⚠️ ") + t("v_" + r.verdict), 70, 210);
+    ctx.font = "700 40px " + F; ctx.fillStyle = "#fde68a"; ctx.fillText(r.score + "/100" + (r.scamType ? "  ·  " + t("t_" + r.scamType) : ""), 70, 280);
+    ctx.font = "400 36px " + F; ctx.fillStyle = "#f8fafc"; let y = 360;
+    const lines = r.signals.slice(0, 3).map((s) => pick(s));
+    if (!lines.length) lines.push(t("vs_" + r.verdict));
+    for (const line of lines) y = wrap(ctx, "• " + line, 70, y, 940, 48, 3) + 10;
+    ctx.fillStyle = "#fff"; ctx.fillRect(70, 760, 940, 150);
+    ctx.fillStyle = "#7f1d1d"; ctx.font = "800 40px " + F;
+    ctx.fillText(t("neverShare"), 96, 820);
+    ctx.fillText(t("dontClick"), 96, 875);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "600 32px " + F; ctx.fillText("1930  ·  cybercrime.gov.in", 70, 980);
+    ctx.font = "400 26px " + F; ctx.fillText("🛡️ " + t("checkedWith"), 70, 1030);
     return c;
   }
   const appLink = () => location.origin + location.pathname;
 
   /* ---------- Check screen ---------- */
+  function anatomyBlock(r) {
+    const a = r.anatomy;
+    if (!a || !a.revealed || !a.tricks || !a.tricks.length) return "";
+    const rows = a.tricks.map((tr) => {
+      if (tr.kind === "spoofed_domain") {
+        const sub = tr.subdomain || tr.host;
+        return `<div class="spoof"><p class="domain"><span class="spoof-sub">${esc(sub)}</span><span class="spoof-dot">.</span><span class="spoof-root">${esc(tr.root || "")}</span></p><p><span class="tag-bad">${esc(t("spoofSub"))}</span><span class="tag-root">${esc(t("spoofRoot"))}</span></p></div>`;
+      }
+      return `<li><b>${esc(tr.original)}</b> → <b>${esc(tr.decoded)}</b> <span class="muted">(${esc(tr.kind)})</span></li>`;
+    }).join("");
+    return `<h3>🔬 ${esc(t("anatomyTitle"))}</h3><div class="anatomy">${a.decoded ? `<p class="decoded"><span class="muted">${esc(t("anatomyDecoded"))}</span> ${esc(a.decoded)}</p>` : ""}<div class="anatomy-list">${rows}</div></div>`;
+  }
+  function hybridBlock(r) {
+    if (!r.hybrid || !r.hybrid.triggered) return "";
+    const src = r.hybrid.source === "local+bedrock" || r.hybrid.bedrock ? t("hybridBedrock") : t("hybridLocal");
+    return `<div class="hybrid"><h3>🧪 ${esc(t("hybridTitle"))}</h3><p><b>${esc(src)}</b></p><p>${esc(r.hybrid.note || t("hybridNone"))}</p>${r.hybrid.bedrockNote ? `<p>${esc(r.hybrid.bedrockNote)}</p>` : ""}</div>`;
+  }
+
   function verdictCard(r) {
     const v = r.verdict;
     const icon = v === "scam" ? "🚨" : v === "suspicious" ? "⚠️" : "✅";
@@ -87,9 +121,11 @@
         <div class="meter-fill" style="width:${Math.max(4, r.score)}%"></div>
       </div>
       <p class="meter-label">${esc(t("riskScore"))}: <b>${r.score}/100</b>${r.scamType ? ` · ${esc(t("t_" + r.scamType))}` : ""}</p>
+      ${anatomyBlock(r)}
+      ${hybridBlock(r)}
       ${r.signals.length ? `<h3>${esc(t("why"))}</h3>
       <ul class="signals">${r.signals.map((s) => `<li><span class="w">+${s.weight}</span><div>${esc(pick(s))}${s.match ? `<q>${esc(s.match)}</q>` : ""}</div></li>`).join("")}</ul>` : ""}
-      ${state.analyzed && r.signals.some((s) => s.span) ? `<h3>🔎 ${esc(t("hlTitle"))}</h3><div class="hl-msg" id="hlMsg">${highlighted(state.analyzed, r.signals)}</div><p class="hl-tip" id="hlTip" hidden></p>` : ""}
+      ${state.analyzed && r.verdict !== "safe" && r.signals.some((s) => s.span) ? `<h3>🔎 ${esc(t("hlTitle"))}</h3><div class="hl-msg" id="hlMsg">${highlighted(state.analyzed, r.signals)}</div><p class="hl-tip" id="hlTip" hidden></p>` : ""}
       ${r.idReports && r.idReports.length ? `<h3>📇 ${esc(t("idsTitle"))}</h3><ul class="ids">${r.idReports.map((x) => `<li class="${x.reports ? "id-hot" : ""}"><b>${x.kind === "upi" ? "UPI" : "📞"} ${esc(x.masked)}</b><span>${x.reports ? "🚩 " + esc(t("reportedTimes").replace("{n}", x.reports)) : esc(t("notReported"))}</span></li>`).join("")}</ul>` : ""}
       <h3>${esc(t("whatNow"))}</h3>
       <ol class="advice">${r.advice.map((a) => `<li>${esc(pick(a))}</li>`).join("")}</ol>
@@ -97,7 +133,7 @@
         ${v !== "safe" ? `<button class="btn btn-danger" id="openReport">🚩 ${esc(t("reportBtn"))}</button>` : ""}
         <button class="btn btn-wa" id="shareResult">💬 ${esc(t("warnFamily"))}</button>
         <button class="btn btn-ghost" id="speakBtn">🔊 ${esc(t("readAloud"))}</button>
-        <button class="btn btn-ghost" id="alertCardBtn">🖼️ ${esc(t("alertCard"))}</button>
+        <button class="btn btn-ghost" id="alertCardBtn">🖼️ ${esc(t("protectFamily"))}</button>
         ${(window.SS_CONFIG || {}).explainEnabled ? `<button class="btn btn-ghost" id="aiBtn">✨ ${esc(t("explainMore"))}</button>` : ""}
       </div>
       ${state.ai ? `<div class="ai-box">${esc(state.ai).replace(/\n/g, "<br>")}<small>${esc(t("aiNote"))}</small></div>` : ""}
@@ -111,11 +147,13 @@
   }
 
   function authPanel(r) {
-    const summary = Detector.complaintSummary(state.analyzed || state.text, r);
-    return `<div class="auth" id="authPanel"><h3>🚨 ${esc(t("authTitle"))}</h3><p class="muted">${esc(t("authSub"))}</p>
+    const summary = Detector.complaintSummary(state.analyzed || state.text, r, { channel: "SMS / WhatsApp / call" });
+    const high = r.verdict === "scam" || r.score >= 60;
+    return `<div class="auth" id="authPanel"><h3>🚨 ${esc(t(high ? "authHigh" : "authTitle"))}</h3><p class="muted">${esc(t("authSub"))}</p>
+      ${high ? `<ol class="call-steps"><li>${esc(t("step1930"))}</li><li>${esc(t("stepSay"))}</li><li>${esc(t("stepPortal"))}</li></ol>` : ""}
       <div class="actions"><a class="btn btn-danger" id="call1930" href="tel:1930">📞 ${esc(t("call1930"))}</a>
       <a class="btn btn-primary" id="openPortal" href="https://cybercrime.gov.in/" target="_blank" rel="noopener">🌐 ${esc(t("openPortal"))}</a></div>
-      <label class="small">${esc(t("complaintTitle"))}<textarea id="complaintText" rows="8">${esc(summary)}</textarea></label>
+      <label class="small">${esc(t("complaintTitle"))}<textarea id="complaintText" rows="10">${esc(summary)}</textarea></label>
       <button class="btn btn-ghost block" id="copyComplaint">📋 ${esc(t("copySummary"))}</button></div>`;
   }
 
@@ -134,28 +172,40 @@
   }
 
   function viewCheck() {
+    if (!state.liveTried) {
+      state.liveTried = true;
+      Api.stats().then((s) => { state.live = s; render(); }).catch(() => {});
+    }
+    const live = state.live;
     return `
     <section class="hero">
       <h1>🛡️ ${esc(t("heroTitle"))}</h1>
       <p class="lead">${esc(t("heroSub"))}</p>
+      ${live ? `<p class="live-line" id="liveStats">📊 ${esc(t("liveStats"))}: <b>${live.real}</b> ${esc(t("realReports"))}${live.checks != null ? ` · ${live.checks} ${esc(t("liveChecks"))}` : ""}</p>` : ""}
+      ${state.testMode ? `<p class="test-banner" role="status">${esc(t("testBanner"))}</p>` : ""}
       <div class="input-card">
         <textarea id="msg" rows="5" maxlength="4000" placeholder="${esc(t("placeholder"))}" aria-label="${esc(t("placeholder"))}">${esc(state.text)}</textarea>
         <div class="input-row">
           <button class="btn btn-ghost sm" id="pasteBtn" type="button">📋 ${esc(t("paste"))}</button>
+          <button class="btn btn-ghost sm ${state.testMode ? "test-on" : ""}" id="testModeBtn" type="button" aria-pressed="${state.testMode ? "true" : "false"}">🧪 ${esc(state.testMode ? "testModeOn" : "testMode")}</button>
           <button class="btn btn-ghost sm" id="clearBtn" type="button">${esc(t("clear"))}</button>
           <label class="btn btn-ghost sm" id="ocrLabel">🖼️ ${esc(t("ocrBtn"))}<input type="file" id="ocrFile" accept="image/*" hidden /></label>
           <button class="btn btn-primary" id="checkBtn" type="button" ${state.busy ? "disabled" : ""}>${esc(state.busy ? t("checking") : t("check"))} →</button>
         </div>
       </div>
       ${state.ocr ? `<p class="ocr-status" id="ocrStatus">${esc(state.ocr)}</p>` : ""}
+      <details class="demo" open>
+        <summary>${esc(t("demoTitle"))}</summary>
+        <div class="chips">${Object.keys(DEMOS).map((k) => `<button class="chip-btn" type="button" data-demo="${k}">${esc(t("demo_" + k))}</button>`).join("")}</div>
+      </details>
       <p class="muted small">${esc(t("tryExample"))}</p>
       <div class="chips">${Object.keys(EXAMPLES).map((k) => `<button class="chip-btn" data-ex="${k}">${esc(t(k))}</button>`).join("")}</div>
     </section>
     ${state.result ? verdictCard(state.result) : ""}
-    <section class="card lookup"><h3>📇 ${esc(t("lookupTitle"))}</h3><p class="muted small">${esc(t("lookupSub"))}</p>
+    <section class="card lookup"><h2>📇 ${esc(t("lookupTitle"))}</h2><p class="muted small">${esc(t("lookupSub"))}</p>
       <form id="lookupForm" class="lookup-row"><input id="lookupId" name="q" inputmode="text" autocomplete="off" placeholder="${esc(t("lookupPh"))}" maxlength="80"/><button class="btn btn-primary sm" type="submit">${esc(t("lookupBtn"))}</button></form>
       ${state.lookup ? `<p class="lookup-res ${state.lookup.reports ? "id-hot" : ""}" id="lookupRes">${esc(state.lookup.msg)}</p>` : ""}</section>
-    <section class="rules"><h3>🟢 ${esc(t("rulesTitle"))}</h3><ol>${["r1", "r2", "r3", "r4", "r5"].map((k) => `<li>${esc(t(k))}</li>`).join("")}</ol></section>
+    <section class="rules"><h2>🟢 ${esc(t("rulesTitle"))}</h2><ol>${["r1", "r2", "r3", "r4", "r5"].map((k) => `<li>${esc(t(k))}</li>`).join("")}</ol></section>
     <a class="sos" href="tel:1930">📞 ${esc(t("helpCall"))} — ${esc(lang === "hi" ? "पैसे गए? तुरंत कॉल करें" : "lost money? call now")}</a>
     <p class="disclaimer">${esc(t("disclaimer"))}</p>`;
   }
@@ -183,21 +233,22 @@
     const maxD = Math.max(1, ...s.daily.map((x) => x.count));
     return `
     <section>
-      <h2 class="page-title">🗺️ ${esc(t("trendsTitle"))}</h2>
+      <h1 class="page-title">🗺️ ${esc(t("trendsTitle"))}</h1>
       <p class="muted">${esc(t("trendsSub"))}</p>
       <p class="sample-note">🧪 ${esc(t("sampleNote"))}</p>
       <div class="kpis"><div><b>${s.total}</b><span>${esc(t("reportsTotal"))}</span></div><div class="k-real"><b>${s.real}</b><span>${esc(t("realReports"))}</span></div><div class="k-sample"><b>${s.sample}</b><span>${esc(t("sampleReports"))}</span></div></div>
+      ${s.checks != null ? `<p class="live-line">${esc(t("liveChecks"))}: <b>${s.checks}</b> · ${esc(t("liveChecksNote"))}</p>` : ""}
       <div class="card">${mapSvg(s.byCity)}</div>
-      <div class="card"><h3>${esc(t("topScams"))}</h3>
+      <div class="card"><h2>${esc(t("topScams"))}</h2>
         ${s.byType.map((x) => `<div class="hbar"><span>${esc(t("t_" + x.type))}</span><div><i style="width:${(x.count / maxT) * 100}%"></i></div><b>${x.count}</b></div>`).join("")}
       </div>
-      <div class="card"><h3>${esc(t("last14"))}</h3>
+      <div class="card"><h2>${esc(t("last14"))}</h2>
         <div class="spark">${s.daily.map((d) => `<i title="${d.date}: ${d.count}" style="height:${8 + (d.count / maxD) * 72}px"></i>`).join("")}</div>
       </div>
-      <div class="card"><h3>${esc(t("byCity"))}</h3>
+      <div class="card"><h2>${esc(t("byCity"))}</h2>
         <table class="tbl"><tbody>${s.byCity.map((c) => `<tr><td>${esc(c.city)}</td><td>${esc(t("t_" + c.topType))}</td><td><b>${c.count}</b>${c.real ? ` <span class="tag-real">${c.real} ${esc(t("realReports"))}</span>` : ""}</td></tr>`).join("")}</tbody></table>
       </div>
-      <div class="card"><h3>${esc(t("recent"))}</h3>
+      <div class="card"><h2>${esc(t("recent"))}</h2>
         <ul class="recent">${s.recent.map((r) => `<li><span>${esc(t("t_" + r.type))}</span><small>${esc(r.city)} · ${esc(t("ch_" + r.channel))} · ${new Date(r.createdAt).toLocaleDateString(LOCALE[lang], { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}</small>${r.sample ? `<em class="tag-sample">${esc(t("sample"))}</em>` : `<em class="tag-real">${esc(t("realReports"))}</em>`}</li>`).join("")}</ul>
       </div>
       <p class="where">${s.where === "cloud" ? "☁️ " + esc(t("online")) : "📱 " + esc(t("offline"))}</p>
@@ -209,11 +260,11 @@
   function viewFamily() {
     return `
     <section>
-      <h2 class="page-title">👨‍👩‍👧 ${esc(t("familyTitle"))}</h2>
+      <h1 class="page-title">👨‍👩‍👧 ${esc(t("familyTitle"))}</h1>
       <p class="muted">${esc(t("familySub"))}</p>
       ${FAMILY_CARDS.map((c, i) => `
         <article class="card share-card">
-          <div class="share-head"><span class="big-ico">${c.icon}</span><h3>${esc(t("t_" + c.type))}</h3></div>
+          <div class="share-head"><span class="big-ico">${c.icon}</span><h2>${esc(t("t_" + c.type))}</h2></div>
           <pre class="share-text">${esc(c.text)}</pre>
           <div class="actions">
             <a class="btn btn-wa" href="${waLink(c.text + "\n— via ScamShield")}" target="_blank" rel="noopener">💬 ${esc(t("shareWA"))}</a>
@@ -227,12 +278,12 @@
   function viewHelp() {
     return `
     <section>
-      <h2 class="page-title">🆘 ${esc(t("helpTitle"))}</h2>
+      <h1 class="page-title">🆘 ${esc(t("helpTitle"))}</h1>
       <a class="help-item urgent" href="tel:1930"><b>📞 ${esc(t("helpCall"))}</b><span>${esc(t("helpCallSub"))}</span></a>
       <a class="help-item" href="https://cybercrime.gov.in" target="_blank" rel="noopener"><b>🌐 ${esc(t("helpPortal"))}</b><span>${esc(t("helpPortalSub"))}</span></a>
       <a class="help-item" href="https://sancharsaathi.gov.in/sfc/" target="_blank" rel="noopener"><b>👁️ ${esc(t("helpChakshu"))}</b><span>${esc(t("helpChakshuSub"))}</span></a>
       <div class="help-item"><b>🏦 ${esc(t("helpBank"))}</b><span>${esc(t("helpBankSub"))}</span></div>
-      <h3 class="section-title">📊 ${esc(t("factsTitle"))}</h3>
+      <h2 class="section-title">📊 ${esc(t("factsTitle"))}</h2>
       <div class="facts">${FACTS.map((f) => `<div class="fact"><b>${esc(f.big)}</b><span>${esc(pick(f))}</span><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.src)}</a></div>`).join("")}</div>
       <p class="disclaimer">${esc(t("disclaimer"))}</p>
     </section>`;
@@ -265,7 +316,7 @@
     state.text = text;
     if (!text.trim()) { $("#msg").focus(); return; }
     state.busy = true; state.reportOpen = false; state.reportMsg = ""; state.ai = ""; state.card = null; render();
-    state.result = await Api.analyze(text); state.analyzed = text.slice(0, 4000);
+    state.result = await Api.analyze(text, { test: state.testMode }); state.analyzed = text.slice(0, 4000);
     if (!state.result.ids) state.result.ids = Detector.extractIds(text).map((n) => ({ kind: n.kind, value: n.value, span: [n.start, n.end] }));
     state.busy = false; render();
     if (simple) speak(state.result);
@@ -275,6 +326,8 @@
   document.addEventListener("click", async (e) => {
     const el = e.target.closest("button, a"); if (!el) return;
     if (el.id === "simpleBtn") { simple = !simple; localStorage.setItem("ss_simple", simple ? "1" : "0"); render(); if (simple && state.result) speak(state.result); return; }
+    if (el.id === "testModeBtn") { state.testMode = !state.testMode; try { sessionStorage.setItem("ss_test", state.testMode ? "1" : "0"); } catch {} render(); return; }
+    if (el.dataset.demo && DEMOS[el.dataset.demo]) { state.testMode = true; try { sessionStorage.setItem("ss_test", "1"); } catch {} state.text = DEMOS[el.dataset.demo]; state.result = null; state.ocr = ""; state.card = null; render(); runCheck(); return; }
     if (el.id === "speakBtn") { speak(state.result); return; }
     if (el.id === "alertCardBtn") { try { state.card = alertCard(state.result).toDataURL("image/png"); } catch { state.card = null; } render(); const b = $("#alertCardBox"); if (b) b.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     if (el.id === "shareCard") {
@@ -286,7 +339,7 @@
       window.open(waLink(txt), "_blank", "noopener"); return;
     }
     if (el.id === "copyComplaint") { const ta = $("#complaintText"); try { await navigator.clipboard.writeText(ta.value); } catch { ta.select(); document.execCommand && document.execCommand("copy"); } el.textContent = "✅ " + t("copied"); return; }
-    if (el.dataset.ex) { state.text = EXAMPLES[el.dataset.ex]; state.result = null; state.ocr = ""; render(); runCheck(); return; }
+    if (el.dataset.ex) { state.testMode = true; try { sessionStorage.setItem("ss_test", "1"); } catch {} state.text = EXAMPLES[el.dataset.ex]; state.result = null; state.ocr = ""; state.card = null; render(); runCheck(); return; }
     if (el.id === "checkBtn") { runCheck(); return; }
     if (el.id === "clearBtn") { state.text = ""; state.result = null; state.ocr = ""; state.card = null; render(); return; }
     if (el.id === "pasteBtn") { try { state.text = await navigator.clipboard.readText(); render(); } catch { $("#msg").focus(); } return; }
@@ -320,12 +373,12 @@
     if (e.target.id !== "reportForm") return;
     e.preventDefault();
     const f = new FormData(e.target);
-    const rep = { type: f.get("type"), city: String(f.get("city")).trim(), channel: f.get("channel"), score: state.result ? state.result.score : 0 };
+    const rep = { type: f.get("type"), city: String(f.get("city")).trim(), channel: f.get("channel"), score: state.result ? state.result.score : 0, test: state.testMode || undefined };
     if (f.get("countIds") && state.result && state.result.ids) rep.ids = state.result.ids.map((x) => x.value).slice(0, 5);
     localStorage.setItem("ss_city", rep.city);
     const r = await Api.report(rep);
     state.reportOpen = false; state.stats = null;
-    state.reportMsg = r.where === "cloud" ? t("thanks") : t("thanksOffline");
+    state.reportMsg = r.rateLimited ? t("rateLimited") : r.where === "test" ? t("thanksTest") : r.deduped ? t("thanksDeduped") : r.where === "cloud" ? t("thanks") : t("thanksOffline");
     render();
   });
   document.addEventListener("input", (e) => { if (e.target.id === "msg") state.text = e.target.value; });

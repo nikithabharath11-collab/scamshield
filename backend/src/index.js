@@ -12,10 +12,60 @@ const { analyze, extractIds, normalizeId, maskId, SCAM_TYPES } = require("./dete
 const { SAMPLE_REPORTS } = require("./sample-reports.js");
 const { computeStats } = require("./stats.js");
 const { makeStore } = require("./store.js");
+const { withSecurity } = require("./headers.js");
 
 const store = makeStore();
 const CHANNELS = ["sms", "whatsapp", "call", "link", "email", "other"];
-const json = (statusCode, body) => ({ statusCode, headers: { "content-type": "application/json", "cache-control": "no-store" }, body: JSON.stringify(body) });
+const json = (statusCode, body) => ({ statusCode, headers: withSecurity({ "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }), body: JSON.stringify(body) });
+const text = (statusCode, body, contentType) => ({ statusCode, headers: withSecurity({ "content-type": contentType, "cache-control": "public, max-age=3600" }), body });
+
+function header(event, name) {
+  const h = event.headers || {};
+  const key = Object.keys(h).find((k) => k.toLowerCase() === name);
+  return key ? h[key] : "";
+}
+function isTest(event, body) {
+  const flag = header(event, "x-test-mode");
+  return !!(body && (body.test === true || body.test === "true" || body.test === 1)) || /^(1|true|yes)$/i.test(String(flag || ""));
+}
+function clientKey(event) {
+  const ip = (event.requestContext && event.requestContext.http && event.requestContext.http.sourceIp) || String(header(event, "x-forwarded-for")).split(",")[0].trim() || "local";
+  return crypto.createHash("sha256").update(String(ip)).digest("hex").slice(0, 16);
+}
+function originOf(event) {
+  const host = header(event, "host");
+  if (!host) return "";
+  const proto = header(event, "x-forwarded-proto") || "https";
+  return proto + "://" + host;
+}
+
+// Identical messages inside 10 minutes count once. Test-mode checks never count.
+const seenChecks = new Map();
+function freshCheck(text) {
+  const key = crypto.createHash("sha256").update(String(text || "").trim().toLowerCase()).digest("hex").slice(0, 24);
+  const now = Date.now();
+  for (const [k, t] of seenChecks) if (now - t > 10 * 60 * 1000) seenChecks.delete(k);
+  if (seenChecks.has(key)) return false;
+  seenChecks.set(key, now);
+  return true;
+}
+const reportHits = new Map();
+const seenReports = new Map();
+function allowReport(key) {
+  const now = Date.now();
+  const arr = (reportHits.get(key) || []).filter((t) => now - t < 10 * 60 * 1000);
+  if (arr.length >= 20) { reportHits.set(key, arr); return false; }
+  arr.push(now); reportHits.set(key, arr); return true;
+}
+function duplicateReport(rep) {
+  if (rep.ids && rep.ids.length) return false;
+  const fp = [rep.type, String(rep.city || "").toLowerCase(), rep.channel, Math.round((Number(rep.score) || 0) / 5)].join("|");
+  const now = Date.now();
+  const prev = seenReports.get(fp);
+  if (prev && now - prev < 20 * 1000) return true;
+  seenReports.set(fp, now);
+  return false;
+}
 
 const idHash = (n) => crypto.createHmac("sha256", process.env.ID_SALT || "scamshield-ids-v1").update(n.kind + ":" + n.value).digest("hex").slice(0, 40);
 async function idReports(ids) {
@@ -36,8 +86,7 @@ async function serveSite(route) {
   if (!r.ok) return json(r.status === 404 ? 404 : 502, { error: "not found" });
   const body = Buffer.from(await r.arrayBuffer());
   const res = { statusCode: 200, isBase64Encoded: true, body: body.toString("base64"),
-    headers: { "content-type": r.headers.get("content-type") || "application/octet-stream", "cache-control": "public, max-age=300",
-      "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin" } };
+    headers: withSecurity({ "content-type": r.headers.get("content-type") || "application/octet-stream", "cache-control": "public, max-age=300" }) };
   siteCache.set(key, { at: Date.now(), res });
   return res;
 }
@@ -62,19 +111,69 @@ Explain in ${lang === "hi" ? "simple Hindi (Devanagari)" : "simple English"} for
   return out.output?.message?.content?.map((c) => c.text).join("") || null;
 }
 
+async function hybridBedrock(text, result) {
+  if (process.env.ENABLE_BEDROCK !== "true") return null;
+  const { BedrockRuntimeClient, ConverseCommand } = require("@aws-sdk/client-bedrock-runtime");
+  const client = new BedrockRuntimeClient({});
+  const prompt = `You are the second-pass scam check for an Indian SMS/WhatsApp screener. A rule engine scored this message ${result.score}/100 (${result.verdict}). Signals: ${result.signals.map((s) => s.id).join(", ") || "none"}. Intent tags: ${(result.hybrid && result.hybrid.tags || []).join(", ") || "none"}.
+Reply with exactly two short lines:
+RISK: high OR medium OR low
+WHY: one sentence a parent can understand. Do not invent phone numbers, amounts or organisations that are not in the message.
+Message:
+"""${String(text).slice(0, 800)}"""`;
+  const out = await client.send(new ConverseCommand({
+    modelId: process.env.BEDROCK_MODEL_ID || "apac.amazon.nova-lite-v1:0",
+    messages: [{ role: "user", content: [{ text: prompt }] }],
+    inferenceConfig: { maxTokens: 180, temperature: 0 },
+  }));
+  return out.output?.message?.content?.map((c) => c.text).join("") || null;
+}
+
 exports.handler = async (event) => {
   const method = event.requestContext?.http?.method || event.httpMethod || "GET";
   const route = (event.rawPath || event.path || "/").replace(/^\/(api|prod)(?=\/)/, "").replace(/\/$/, "") || "/";
   try {
-    if (method === "OPTIONS") return { statusCode: 204, headers: {} };
-    if (method === "GET" && route === "/health") return json(200, { ok: true, engine: "rules-v1", bedrock: process.env.ENABLE_BEDROCK === "true" });
+    if (method === "OPTIONS") return { statusCode: 204, headers: withSecurity({ "cache-control": "no-store" }) };
+    if (method === "GET" && route === "/health") return json(200, { ok: true, engine: "rules-v2", bedrock: process.env.ENABLE_BEDROCK === "true" });
+    if (method === "GET" && route === "/robots.txt") {
+      const origin = originOf(event);
+      const body = "User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: " + (origin ? origin + "/sitemap.xml" : "/sitemap.xml") + "\n";
+      return text(200, body, "text/plain; charset=utf-8");
+    }
+    if (method === "GET" && route === "/sitemap.xml") {
+      const origin = originOf(event) || "";
+      const loc = origin ? origin + "/" : "/";
+      const body = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <url><loc>" + loc + "</loc></url>\n</urlset>\n";
+      return text(200, body, "application/xml; charset=utf-8");
+    }
 
     if (method === "POST" && route === "/analyze") {
       const b = parse(event); if (!b) return json(400, { error: "bad json" });
       const text = String(b.text || "");
       if (!text.trim()) return json(400, { error: "text required" });
       if (text.length > 4000) return json(413, { error: "text too long (max 4000 chars)" });
+      const testMode = isTest(event, b);
       const result = analyze(text); // message text is NOT stored or logged
+      result.testMode = testMode;
+      result.checkCounted = false;
+      if (!testMode && freshCheck(text)) {
+        result.checkCounted = true;
+        try { result.liveChecks = await store.bumpMeta("checks"); } catch (e) { console.error("check count failed", e && e.message); }
+      }
+      if (result.hybrid && result.hybrid.triggered && process.env.ENABLE_BEDROCK === "true" && !testMode) {
+        try {
+          const note = await hybridBedrock(text, result);
+          if (note) {
+            result.hybrid.bedrock = true;
+            result.hybrid.source = "local+bedrock";
+            result.hybrid.bedrockNote = String(note).slice(0, 400);
+            if (/^RISK:\s*high/im.test(note) && result.score < 75) {
+              result.score = Math.min(100, result.score + 12);
+              result.verdict = result.score >= 60 ? "scam" : "suspicious";
+            }
+          }
+        } catch (e) { console.error("hybrid bedrock failed", e && e.message); result.hybrid.bedrock = false; }
+      }
       const ids = extractIds(text);
       result.ids = ids.map((n) => ({ kind: n.kind, value: n.value, span: [n.start, n.end] }));
       try { result.idReports = await idReports(ids); } catch (e) { console.error("id lookup failed", e && e.message); result.idReports = []; }
@@ -88,6 +187,9 @@ exports.handler = async (event) => {
       if (!city) return json(400, { error: "city required" });
       const channel = CHANNELS.includes(b.channel) ? b.channel : "other";
       const report = { id: (globalThis.crypto?.randomUUID?.() || Date.now().toString(36)), type, city, channel, score: Math.max(0, Math.min(100, Number(b.score) || 0)), createdAt: new Date().toISOString(), sample: false };
+      if (isTest(event, b)) return json(201, { ...report, stored: false, test: true });
+      if (!allowReport(clientKey(event))) return json(429, { error: "rate limited", stored: false });
+      if (duplicateReport({ ...report, ids: b.ids })) return json(201, { ...report, stored: false, deduped: true });
       await store.add(report);
       // optional: suspect UPI IDs / phone numbers from the message -> pseudonymous counters (hash only)
       const ids = [...new Map((Array.isArray(b.ids) ? b.ids : []).slice(0, 5).map((x) => normalizeId(x)).filter(Boolean).map((n) => [n.kind + n.value, n])).values()];
@@ -96,12 +198,14 @@ exports.handler = async (event) => {
         try { counted.push({ kind: n.kind, masked: maskId(n), ...(await store.bumpId(idHash(n), n.kind)) }); }
         catch (e) { console.error("id count failed", e && e.message); } // never lose the report itself
       }
-      return json(201, { ...report, ids: counted });
+      return json(201, { ...report, ids: counted, stored: true });
     }
 
     if (method === "GET" && route === "/stats") {
       const real = await store.list(500);
-      return json(200, { ...computeStats([...real, ...SAMPLE_REPORTS]), note: "Includes 40 SAMPLE (demo) reports, flagged sample:true." });
+      let checks = 0;
+      try { checks = await store.getMeta("checks"); } catch (e) { console.error("meta read failed", e && e.message); }
+      return json(200, { ...computeStats([...real, ...SAMPLE_REPORTS]), checks, note: "Includes 40 SAMPLE (demo) reports, flagged sample:true. Test-mode checks are excluded from live stats." });
     }
 
     if (route === "/lookup" && (method === "GET" || method === "POST")) {

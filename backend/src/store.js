@@ -43,13 +43,29 @@ function dynamoStore(tableName) {
       const out = await doc.send(new GetCommand({ TableName: tableName, Key: { pk: "ID#" + hash, sk: "COUNT" } }));
       return out.Item ? { reports: out.Item.reports, lastAt: out.Item.lastAt } : { reports: 0, lastAt: null };
     },
+    async getMeta(key) {
+      const out = await doc.send(new GetCommand({ TableName: tableName, Key: { pk: "META", sk: key } }));
+      return out.Item && out.Item.n ? out.Item.n : 0;
+    },
+    async bumpMeta(key) {
+      const out = await doc.send(new UpdateCommand({
+        TableName: tableName, Key: { pk: "META", sk: key },
+        UpdateExpression: "ADD #n :one",
+        ExpressionAttributeNames: { "#n": "n" },
+        ExpressionAttributeValues: { ":one": 1 },
+        ReturnValues: "ALL_NEW",
+      }));
+      return out.Attributes.n || 0;
+    },
   };
 }
 
 function fileStore(file) {
   const read = () => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return []; } };
   const idFile = file.replace(/\.json$/, "") + ".ids.json";
+  const metaFile = file.replace(/\.json$/, "") + ".meta.json";
   const readIds = () => { try { return JSON.parse(fs.readFileSync(idFile, "utf8")); } catch { return {}; } };
+  const readMeta = () => { try { return JSON.parse(fs.readFileSync(metaFile, "utf8")); } catch { return {}; } };
   return {
     async add(r) { const all = read(); all.push(r); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(all, null, 1)); return r; },
     async list() { return read().sort((a, b) => b.createdAt.localeCompare(a.createdAt)); },
@@ -60,6 +76,12 @@ function fileStore(file) {
       return { reports: cur.reports, lastAt: cur.lastAt };
     },
     async getId(hash) { const c = readIds()[hash]; return c ? { reports: c.reports, lastAt: c.lastAt } : { reports: 0, lastAt: null }; },
+    async getMeta(key) { return readMeta()[key] || 0; },
+    async bumpMeta(key) {
+      const all = readMeta(); all[key] = (all[key] || 0) + 1;
+      fs.mkdirSync(path.dirname(metaFile), { recursive: true }); fs.writeFileSync(metaFile, JSON.stringify(all));
+      return all[key];
+    },
   };
 }
 
