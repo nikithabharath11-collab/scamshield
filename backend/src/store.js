@@ -43,6 +43,30 @@ function dynamoStore(tableName) {
       const out = await doc.send(new GetCommand({ TableName: tableName, Key: { pk: "ID#" + hash, sk: "COUNT" } }));
       return out.Item ? { reports: out.Item.reports, lastAt: out.Item.lastAt } : { reports: 0, lastAt: null };
     },
+    // One count per distinct message for 30 minutes. The text itself is never stored.
+    async claimCheck(fp) {
+      const ttl = Math.floor(Date.now() / 1000) + 30 * 60;
+      try {
+        await doc.send(new PutCommand({
+          TableName: tableName, Item: { pk: "SEEN", sk: fp, ttl },
+          ConditionExpression: "attribute_not_exists(pk)",
+        }));
+      } catch (e) {
+        if (e && (e.name === "ConditionalCheckFailedException" || e.Code === "ConditionalCheckFailedException")) return false;
+        throw e;
+      }
+      await doc.send(new UpdateCommand({
+        TableName: tableName, Key: { pk: "META", sk: "CHECKS" },
+        UpdateExpression: "ADD #c :one",
+        ExpressionAttributeNames: { "#c": "checks" },
+        ExpressionAttributeValues: { ":one": 1 },
+      }));
+      return true;
+    },
+    async checkCount() {
+      const out = await doc.send(new GetCommand({ TableName: tableName, Key: { pk: "META", sk: "CHECKS" } }));
+      return out.Item && out.Item.checks ? Number(out.Item.checks) : 0;
+    },
   };
 }
 
@@ -60,6 +84,27 @@ function fileStore(file) {
       return { reports: cur.reports, lastAt: cur.lastAt };
     },
     async getId(hash) { const c = readIds()[hash]; return c ? { reports: c.reports, lastAt: c.lastAt } : { reports: 0, lastAt: null }; },
+    async claimCheck(fp) {
+      const metaPath = file.replace(/\.json$/, "") + ".meta.json";
+      let all = {};
+      try { all = JSON.parse(fs.readFileSync(metaPath, "utf8")); } catch { all = {}; }
+      const now = Date.now();
+      const seen = all.seen || {};
+      for (const k of Object.keys(seen)) if (seen[k] < now) delete seen[k];
+      const keys = Object.keys(seen);
+      if (keys.length > 400) delete seen[keys[0]];
+      if (seen[fp]) { all.seen = seen; fs.mkdirSync(path.dirname(metaPath), { recursive: true }); fs.writeFileSync(metaPath, JSON.stringify(all)); return false; }
+      seen[fp] = now + 30 * 60 * 1000;
+      all.seen = seen;
+      all.checks = (all.checks || 0) + 1;
+      fs.mkdirSync(path.dirname(metaPath), { recursive: true });
+      fs.writeFileSync(metaPath, JSON.stringify(all));
+      return true;
+    },
+    async checkCount() {
+      const metaPath = file.replace(/\.json$/, "") + ".meta.json";
+      try { return Number(JSON.parse(fs.readFileSync(metaPath, "utf8")).checks) || 0; } catch { return 0; }
+    },
   };
 }
 
