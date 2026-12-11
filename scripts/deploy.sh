@@ -49,6 +49,21 @@ fs.writeFileSync(path.join(dir, "index.html"), html);
 console.log("bundled", srcs.length, "scripts -> bundle.js?v=" + v);
 ' "$STAGE"
 
+ORIGIN="${SITE_URL%/}"
+cat > "$STAGE/robots.txt" <<EOF
+User-agent: *
+Allow: /
+
+Sitemap: ${ORIGIN}/sitemap.xml
+EOF
+cat > "$STAGE/sitemap.xml" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${ORIGIN}/</loc></url>
+</urlset>
+EOF
+node -e 'const fs=require("fs"); const [html, origin, map]=process.argv.slice(1); for (const p of [html, map]) fs.writeFileSync(p, fs.readFileSync(p,"utf8").replaceAll("__CANONICAL__", origin));' "$STAGE/index.html" "$ORIGIN/" "$STAGE/sitemap.xml"
+
 echo "▶ 4/5 Upload to s3://$BUCKET and invalidate CloudFront"
 aws s3 sync "$STAGE/" "s3://$BUCKET/" --delete --region "$REGION" --cache-control "public,max-age=300"
 if [ "$DIST" != "none" ]; then aws cloudfront create-invalidation --distribution-id "$DIST" --paths "/*" >/dev/null; fi
