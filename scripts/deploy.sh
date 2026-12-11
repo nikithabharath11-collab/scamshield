@@ -36,7 +36,7 @@ CFG
 # Bundle all <script src> files into one (fewer requests: new AWS accounts allow only 10 concurrent Lambdas,
 # and without CloudFront every static file is served through the function).
 node -e '
-const fs = require("fs"), path = require("path"), dir = process.argv[1];
+const fs = require("fs"), path = require("path"), dir = process.argv[1], site = String(process.argv[2] || "").replace(/\/$/, "");
 let html = fs.readFileSync(path.join(dir, "index.html"), "utf8");
 const srcs = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
 const code = srcs.map((s) => "/* " + s + " */\n" + fs.readFileSync(path.join(dir, s), "utf8")).join("\n;\n");
@@ -45,9 +45,19 @@ fs.writeFileSync(path.join(dir, "bundle.js"), code);
 let first = true;
 html = html.replace(/\s*<script src="[^"]+"><\/script>/g, () => first ? (first = false, "\n  <script src=\"bundle.js?v=" + v + "\"></script>") : "");
 html = html.replace("styles.css", "styles.css?v=" + v);
+if (site) {
+  html = html.replace('rel="canonical" href="__CANONICAL__"', 'rel="canonical" href="' + site + '/"');
+  html = html.replace('property="og:url" content="__CANONICAL__"', 'property="og:url" content="' + site + '/"');
+}
 fs.writeFileSync(path.join(dir, "index.html"), html);
+if (site) {
+  for (const name of ["robots.txt", "sitemap.xml"]) {
+    const fp = path.join(dir, name);
+    if (fs.existsSync(fp)) fs.writeFileSync(fp, fs.readFileSync(fp, "utf8").replaceAll("__CANONICAL__", site));
+  }
+}
 console.log("bundled", srcs.length, "scripts -> bundle.js?v=" + v);
-' "$STAGE"
+' "$STAGE" "$SITE_URL"
 
 echo "▶ 4/5 Upload to s3://$BUCKET and invalidate CloudFront"
 aws s3 sync "$STAGE/" "s3://$BUCKET/" --delete --region "$REGION" --cache-control "public,max-age=300"

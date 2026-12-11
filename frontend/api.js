@@ -13,15 +13,16 @@
   const readJ = (k) => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } };
   const writeJ = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
-  async function call(method, path, body) {
+  async function call(method, path, body, extra) {
     if (!base) throw new Error("no-api");
     const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 4000);
+    const headers = Object.assign({}, body ? { "content-type": "application/json" } : {}, extra || {});
     try {
-      const res = await fetch(base + path, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined, signal: ctrl.signal });
+      const res = await fetch(base + path, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: ctrl.signal });
       if (!res.ok && res.status >= 500) throw new Error("http-" + res.status);
       setOnline(true);
       const data = await res.json().catch(() => null);
-      if (!res.ok) { const e = new Error("http-" + res.status); e.data = data; e.client = true; throw e; }
+      if (!res.ok) { const e = new Error("http-" + res.status); e.data = data; e.client = true; e.status = res.status; throw e; }
       return data;
     } catch (e) { if (!e.client) setOnline(false); throw e; } finally { clearTimeout(timer); }
   }
@@ -37,15 +38,27 @@
     get online() { return online; },
     onStatus(f) { subs.push(f); },
     async ping() { try { await call("GET", "/health"); await flush(); } catch {} },
-    async analyze(text) {
-      try { const r = await call("POST", "/analyze", { text }); r.where = "cloud"; return r; }
-      catch { const r = Detector.analyze(text); r.where = "device"; return r; }
+    async analyze(text, opts) {
+      const test = !!(opts && opts.test);
+      const body = test ? { text, test: true } : { text };
+      const headers = test ? { "x-test-mode": "1" } : undefined;
+      try { const r = await call("POST", "/analyze", body, headers); r.where = "cloud"; return r; }
+      catch { const r = Detector.analyze(text); r.where = "device"; r.testMode = test; return r; }
     },
     async report(rep) {
+      if (rep && rep.test) {
+        try { await call("POST", "/reports", rep, { "x-test-mode": "1" }); } catch {}
+        return { ok: true, where: "test", stored: false };
+      }
       const r = { ...rep, createdAt: new Date().toISOString(), id: "local-" + Date.now().toString(36), sample: false };
       writeJ(MINE, [...readJ(MINE), r].slice(-50));
-      try { await call("POST", "/reports", rep); return { ok: true, where: "cloud" }; }
-      catch { writeJ(QKEY, [...readJ(QKEY), rep]); return { ok: true, where: "device" }; }
+      try {
+        const data = await call("POST", "/reports", rep);
+        return { ok: true, where: "cloud", stored: !data || data.stored !== false, deduped: !!(data && data.deduped) };
+      } catch (e) {
+        if (e && e.status === 429) return { ok: false, where: "cloud", rateLimited: true };
+        writeJ(QKEY, [...readJ(QKEY), rep]); return { ok: true, where: "device" };
+      }
     },
     async stats() {
       try { const s = await call("GET", "/stats"); s.where = "cloud"; return s; }
