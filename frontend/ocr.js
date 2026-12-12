@@ -20,7 +20,12 @@
     async read(file, lang, onProgress) {
       if (!file || !/^image\//.test(file.type || "image/")) throw new Error("not-image");
       const T = await load();
-      const worker = await T.createWorker(LANG[lang] || "eng", 1, { logger: (m) => { if (m.status === "recognizing text" && onProgress) onProgress(m.progress || 0); } });
+      // workerBlobURL keeps the worker on a blob: URL (CSP worker-src). The worker,
+      // WASM core, and language data are fetched from cdn.jsdelivr.net (CSP connect-src).
+      const worker = await T.createWorker(LANG[lang] || "eng", 1, {
+        workerBlobURL: true,
+        logger: (m) => { if (m.status === "recognizing text" && onProgress) onProgress(m.progress || 0); },
+      });
       try { const { data } = await worker.recognize(file); return (data && data.text || "").replace(/[ \t]+\n/g, "\n").trim(); }
       finally { await worker.terminate(); }
     },

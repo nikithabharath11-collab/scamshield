@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#0F3D3E" />
   <meta name="description" content="ScamShield — paste a suspicious SMS, WhatsApp message, link or UPI ID and get a clear scam verdict in English, Hindi, Kannada or Tamil." />
   <meta property="og:title" content="ScamShield — Check suspicious SMS, WhatsApp and UPI links" />
   <meta property="og:description" content="Free scam check for Indian families. Paste an SMS, WhatsApp message, link or UPI QR and see the risk in plain language. Lost money? Call 1930." />
@@ -17,22 +17,22 @@
 </head>
 <body>
   <header class="topbar">
-    <a href="#/" class="brand"><img src="favicon.svg" alt="" width="28" height="28" /><span data-i18n="appName">ScamShield</span></a>
+    <a href="#/" class="brand"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 19 6v5.5c0 4.2-2.9 7.1-7 8.5-4.1-1.4-7-4.3-7-8.5V6l7-2.5z"/></svg><span data-i18n="appName">ScamShield</span></a>
     <div class="topbar-right">
       <span id="syncChip" class="chip chip-muted"></span>
       <button id="testBtn" class="btn-lang" type="button" aria-pressed="false" aria-label="Test mode: checks are not added to live stats">Test</button>
-      <button id="simpleBtn" class="btn-lang" type="button" aria-pressed="false" aria-label="Simple mode: big text, high contrast, read aloud">👓</button>
-      <select id="langSel" class="btn-lang" aria-label="Language / भाषा / ಭಾಷೆ / மொழி">
-        <option value="en">English</option><option value="hi">हिंदी</option><option value="kn">ಕನ್ನಡ</option><option value="ta">தமிழ்</option>
+      <button id="simpleBtn" class="btn-lang" type="button" aria-pressed="false" aria-label="Simple mode: big text, high contrast, read aloud">Aa</button>
+      <select id="langSel" class="btn-lang" aria-label="Language">
+        <option value="en">EN</option><option value="hi">हिं</option><option value="kn">ಕ</option><option value="ta">த</option>
       </select>
     </div>
   </header>
   <main id="app"></main>
   <nav class="bottomnav" aria-label="Main">
-    <a href="#/" data-route="check"><span class="ico">🛡️</span><span data-i18n="navCheck">Check</span></a>
-    <a href="#/trends" data-route="trends"><span class="ico">🗺️</span><span data-i18n="navTrends">Scam map</span></a>
-    <a href="#/family" data-route="family"><span class="ico">👨‍👩‍👧</span><span data-i18n="navFamily">Family</span></a>
-    <a href="#/help" data-route="help"><span class="ico">🆘</span><span data-i18n="navHelp">Help</span></a>
+    <a href="#/" data-route="check"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 19 6v5.5c0 4.2-2.9 7.1-7 8.5-4.1-1.4-7-4.3-7-8.5V6l7-2.5z"/></svg><span data-i18n="navCheck">Check</span></a>
+    <a href="#/trends" data-route="trends"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/></svg><span data-i18n="navTrends">Trends</span></a>
+    <a href="#/family" data-route="family"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="2.4"/><path d="M4.5 18.5c.5-2.6 2.4-4 4.5-4s4 1.4 4.5 4"/><circle cx="16.5" cy="9" r="1.8"/><path d="M16 14.6c1.5.2 2.8 1 3.4 2.4"/></svg><span data-i18n="navFamily">Family Guide</span></a>
+    <a href="#/help" data-route="help"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M9.6 9.5a2.4 2.4 0 1 1 3.3 2.2c-.8.4-1.4.9-1.4 1.8V14.2"/><path d="M12 17h.01"/></svg><span data-i18n="navHelp">Help</span></a>
   </nav>
   <script src="config.js"></script>
   <script src="i18n.js"></script>
@@ -41,6 +41,7 @@
   <script src="sample-reports.js"></script>
   <script src="stats.js"></script>
   <script src="api.js"></script>
+  <script src="qr.js"></script>
   <script src="ocr.js"></script>
   <script src="app.js"></script>
 </body>

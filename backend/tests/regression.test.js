@@ -258,10 +258,17 @@ test("page, infra and UI wiring include the safety and accessibility fixes", () 
   assert.match(html, /id="testBtn"/);
   const app = fs.readFileSync(path.join(__dirname, "../../frontend/app.js"), "utf8");
   assert.match(app, /r\.verdict !== "safe" && state\.analyzed && r\.signals\.some/);
-  assert.match(app, /<h1 class="page-title">👨‍👩‍👧/);
+  assert.match(app, /<h1 class="page-title">\$\{esc\(t\("familyTitle"\)\)\}<\/h1>/);
   assert.match(app, /anatomyBlock/);
   assert.match(app, /complaintSummary/);
   assert.match(app, /BarcodeDetector/);
+  assert.match(app, /Qr\.decodeFile/);
+  assert.match(app, /video: true/);
+  assert.match(html, /src="qr\.js"/);
+  const qrjs = fs.readFileSync(path.join(__dirname, "../../frontend/qr.js"), "utf8");
+  assert.match(qrjs, /https:\/\/cdn\.jsdelivr\.net\/npm\/jsqr@1\.4\.0\/dist\/jsQR\.min\.js/);
+  const ocr = fs.readFileSync(path.join(__dirname, "../../frontend/ocr.js"), "utf8");
+  assert.match(ocr, /workerBlobURL:\s*true/);
   const yaml = fs.readFileSync(path.join(__dirname, "../../infra/template.yaml"), "utf8");
   assert.match(yaml, /camera=\(self\), microphone=\(self\), geolocation=\(\)/);
   assert.match(yaml, /X-Frame-Options|FrameOption: DENY|FrameOptions/);
