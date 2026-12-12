@@ -65,7 +65,14 @@ EOF
 node -e 'const fs=require("fs"); const [html, origin, map]=process.argv.slice(1); for (const p of [html, map]) fs.writeFileSync(p, fs.readFileSync(p,"utf8").replaceAll("__CANONICAL__", origin));' "$STAGE/index.html" "$ORIGIN/" "$STAGE/sitemap.xml"
 
 echo "▶ 4/5 Upload to s3://$BUCKET and invalidate CloudFront"
-aws s3 sync "$STAGE/" "s3://$BUCKET/" --delete --region "$REGION" --cache-control "public,max-age=300"
+aws s3 sync "$STAGE/" "s3://$BUCKET/" --delete --region "$REGION" --cache-control "public,max-age=300" \
+  --exclude "sw.js" --exclude "manifest.json"
+aws s3 cp "$STAGE/manifest.json" "s3://$BUCKET/manifest.json" --region "$REGION" \
+  --content-type "application/manifest+json" --cache-control "public,max-age=300"
+aws s3 cp "$STAGE/sw.js" "s3://$BUCKET/sw.js" --region "$REGION" \
+  --content-type "application/javascript" --cache-control "no-cache"
+aws s3 cp "$STAGE/jsqr.min.js" "s3://$BUCKET/jsqr.min.js" --region "$REGION" \
+  --content-type "application/javascript" --cache-control "public,max-age=300"
 if [ "$DIST" != "none" ]; then aws cloudfront create-invalidation --distribution-id "$DIST" --paths "/*" >/dev/null; fi
 rm -rf "$STAGE"
 

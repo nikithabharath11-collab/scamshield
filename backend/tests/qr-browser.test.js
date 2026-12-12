@@ -22,6 +22,7 @@ function listen(server) {
 
 test("jsQR decodes a generated QR when BarcodeDetector is missing", { timeout: 90000, skip: CHROME ? false : "Chrome is not installed" }, async () => {
   const qrjs = fs.readFileSync(path.join(__dirname, "../../frontend/qr.js"));
+  const jsqr = fs.readFileSync(path.join(__dirname, "../../frontend/jsqr.min.js"));
   const { securityHeaders } = require("../src/index.js");
   const headers = securityHeaders(false);
   const payloadJson = JSON.stringify(PAYLOAD);
@@ -64,6 +65,11 @@ function load(src) {
     if (url === "/qr.js") {
       res.writeHead(200, { ...headers, "content-type": "text/javascript; charset=utf-8" });
       res.end(qrjs);
+      return;
+    }
+    if (url === "/jsqr.min.js") {
+      res.writeHead(200, { ...headers, "content-type": "application/javascript; charset=utf-8" });
+      res.end(jsqr);
       return;
     }
     if (url === "/run.js") {

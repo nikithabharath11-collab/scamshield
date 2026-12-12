@@ -85,38 +85,64 @@
   }
 
   /* ---------- Shareable scam-alert card (canvas -> PNG, no server) ---------- */
-  function wrap(ctx, text, x, y, maxW, lh, maxLines) {
-    const words = String(text).split(/\s+/); let line = "", n = 0;
-    for (const w of words) {
-      const test = line ? line + " " + w : w;
-      if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; if (++n >= maxLines - 1) break; } else line = test;
+  function linesOf(ctx, text, maxW) {
+    const out = [];
+    const words = String(text || "").split(/\s+/).filter(Boolean);
+    let line = "";
+    const push = (s) => { if (s) out.push(s); };
+    for (let word of words) {
+      while (word && ctx.measureText(word).width > maxW && word.length > 1) {
+        if (line) { push(line); line = ""; }
+        let cut = word.length - 1;
+        while (cut > 1 && ctx.measureText(word.slice(0, cut)).width > maxW) cut--;
+        push(word.slice(0, cut));
+        word = word.slice(cut);
+      }
+      const test = line ? line + " " + word : word;
+      if (line && ctx.measureText(test).width > maxW) { push(line); line = word; }
+      else line = test;
     }
-    if (line) { ctx.fillText(line, x, y); y += lh; }
-    return y;
+    push(line);
+    return out;
   }
   function alertCard(r) {
     const c = document.createElement("canvas"); c.width = 1080; c.height = 1080;
     const ctx = c.getContext("2d"); const F = 'system-ui,"Segoe UI",Roboto,sans-serif';
-    const band = r.verdict === "safe" ? "#15803D" : r.verdict === "suspicious" ? "#B45309" : "#B91C1C";
-    ctx.fillStyle = "#F7F6F2"; ctx.fillRect(0, 0, 1080, 1080);
-    ctx.fillStyle = band; ctx.fillRect(0, 0, 1080, 300);
+    ctx.fillStyle = "#F5F7FA"; ctx.fillRect(0, 0, 1080, 1080);
+    ctx.fillStyle = "#FF9933"; ctx.fillRect(0, 0, 360, 14);
+    ctx.fillStyle = "#FFFFFF"; ctx.fillRect(360, 0, 360, 14);
+    ctx.fillStyle = "#138808"; ctx.fillRect(720, 0, 360, 14);
+    ctx.fillStyle = "#0B1F4D"; ctx.fillRect(0, 14, 1080, 250);
     ctx.strokeStyle = "#fff"; ctx.lineWidth = 5; ctx.lineJoin = "round";
     ctx.beginPath(); ctx.moveTo(86, 58); ctx.lineTo(118, 70); ctx.lineTo(118, 98); ctx.lineTo(86, 118); ctx.lineTo(54, 98); ctx.lineTo(54, 70); ctx.closePath(); ctx.stroke();
-    ctx.fillStyle = "#fff"; ctx.font = "650 22px " + F; ctx.fillText("SCAMSHIELD", 138, 96);
+    ctx.fillStyle = "#fff"; ctx.font = "700 22px " + F; ctx.fillText("SCAMSHIELD", 138, 96);
     const head = r.verdict === "safe" ? t("v_safe") : t("protectHead");
-    ctx.font = "720 64px " + F; ctx.fillText(head, 70, 180);
-    ctx.font = "650 36px " + F; ctx.fillText(t("v_" + r.verdict) + "  ·  " + r.score + "/100", 70, 246);
-    ctx.fillStyle = "#141413"; ctx.font = "650 32px " + F;
-    if (r.scamType) ctx.fillText(t("t_" + r.scamType), 70, 370);
+    ctx.font = "700 56px " + F; ctx.fillText(head, 70, 170);
+    ctx.font = "650 32px " + F; ctx.fillText(t("v_" + r.verdict) + "  ·  " + r.score + "/100", 70, 222);
+    const blocks = [];
+    if (r.scamType) blocks.push(t("t_" + r.scamType));
     const trick = r.anatomy && r.anatomy.tricks && r.anatomy.tricks.find((x) => x.decoded);
     const spoof = r.anatomy && r.anatomy.domains && r.anatomy.domains[0];
-    ctx.font = "450 32px " + F; let y = r.scamType ? 430 : 380;
-    if (trick) { y = wrap(ctx, (trick.original || "") + " → " + trick.decoded, 70, y, 940, 44, 2) + 10; }
-    if (spoof) { y = wrap(ctx, spoof.brand + " is only the subdomain. Real site: " + spoof.root, 70, y, 940, 44, 2) + 10; }
-    for (const s of r.signals.slice(0, 3)) { y = wrap(ctx, pick(s), 70, y, 940, 44, 3) + 16; }
-    ctx.strokeStyle = "#E5E2DC"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(70, 900); ctx.lineTo(1010, 900); ctx.stroke();
-    ctx.fillStyle = "#141413"; ctx.font = "650 30px " + F; wrap(ctx, t("alertFoot"), 70, 960, 940, 40, 2);
-    ctx.fillStyle = "#57534E"; ctx.font = "450 24px " + F; ctx.fillText(t("checkedWith") + "  ·  " + location.host, 70, 1040);
+    if (trick) blocks.push((trick.original || "") + " → " + trick.decoded);
+    if (spoof) blocks.push(spoof.brand + " is only the subdomain. Real site: " + spoof.root);
+    for (const s of r.signals.slice(0, 4)) blocks.push(pick(s));
+    let size = 30;
+    let lines = [];
+    let lh = 40;
+    while (size >= 20) {
+      ctx.font = "450 " + size + "px " + F;
+      lh = Math.round(size * 1.38);
+      lines = [];
+      for (const block of blocks) { lines.push(...linesOf(ctx, block, 940)); lines.push(""); }
+      if (320 + lines.length * lh < 960) break;
+      size -= 2;
+    }
+    ctx.fillStyle = "#141413"; ctx.font = "450 " + size + "px " + F;
+    let y = 330;
+    for (const line of lines) { if (line) ctx.fillText(line, 70, y); y += lh; }
+    ctx.strokeStyle = "#E6EAF0"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(70, 980); ctx.lineTo(1010, 980); ctx.stroke();
+    ctx.fillStyle = "#0B1F4D"; ctx.font = "650 26px " + F;
+    ctx.fillText(t("alertFoot"), 70, 1048);
     return c;
   }
   function savePng(data) {
@@ -262,7 +288,7 @@
       ${state.qrOn ? `<div class="qr-box"><video id="qrVideo" playsinline muted></video></div>` : ""}
       ${state.ocr ? `<p class="ocr-status" id="ocrStatus">${esc(state.ocr)}</p>` : ""}
       <p class="muted small">${esc(t("tryExample"))}</p>
-      <div class="examples">${Object.keys(EXAMPLES).map((k) => `<button class="ex-row" data-ex="${k}" type="button">${esc(t(k))}</button>`).join("")}</div>
+      <div class="chips">${Object.keys(EXAMPLES).map((k) => `<button class="chip-btn" data-ex="${k}" type="button">${esc(t(k))}</button>`).join("")}</div>
     </section>
     ${state.result ? verdictCard(state.result) : ""}
     <section class="card lookup"><h2>${ico(ICON.search)} ${esc(t("lookupTitle"))}</h2><p class="muted small">${esc(t("lookupSub"))}</p>
@@ -373,7 +399,7 @@
     const sb = $("#simpleBtn"); if (sb) { sb.setAttribute("aria-pressed", String(simple)); sb.title = t("simpleMode"); sb.textContent = simple ? "Aa+" : "Aa"; }
     const tb = $("#testBtn"); if (tb) { const on = testOn(); tb.setAttribute("aria-pressed", String(on)); tb.title = t("testMode"); tb.textContent = on ? "Test ON" : "Test"; }
     const chip = $("#syncChip");
-    chip.textContent = Api.online ? t("online") : t("offline");
+    chip.textContent = Api.online ? "CLOUD CONNECTED" : "OFFLINE MODE";
     chip.className = "chip " + (Api.online ? "chip-ok" : "chip-muted");
   }
 
@@ -582,7 +608,29 @@
     state.qrTimer = requestAnimationFrame(tick);
   }
   window.addEventListener("hashchange", () => { stopQr(); if (location.hash.includes("trends")) state.stats = null; render(); window.scrollTo(0, 0); });
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    state.installEvent = e;
+    const bar = document.getElementById("installBar");
+    if (bar) bar.hidden = false;
+  });
+  document.addEventListener("click", async (e) => {
+    if (e.target && e.target.id === "installBtn" && state.installEvent) {
+      state.installEvent.prompt();
+      try { await state.installEvent.userChoice; } catch {}
+      state.installEvent = null;
+      const bar = document.getElementById("installBar");
+      if (bar) bar.hidden = true;
+    }
+  });
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+  const shared = (typeof shareTextFromSearch === "function") ? shareTextFromSearch(location.search) : "";
+  if (shared) {
+    state.text = shared;
+    history.replaceState({}, "", location.pathname + location.hash);
+  }
   Api.onStatus(render);
   render();
   Api.ping();
+  if (shared) runCheck();
 })();

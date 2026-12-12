@@ -1,23 +1,27 @@
 /*
  * QR decode for browsers without BarcodeDetector (Windows Chrome/Edge, Firefox, Safari).
- * jsQR is loaded from jsDelivr only when a scan needs it. That host is already in the CSP.
+ * The library is bundled at /jsqr.min.js so a scan still works offline.
+ * The jsDelivr copy is only a fallback if the local file is missing.
  */
 (function () {
-  const SRC = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js";
+  const LOCAL = "/jsqr.min.js";
+  const CDN = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js";
   let loading = null;
   const scratch = document.createElement("canvas");
 
-  function load() {
-    if (typeof window.jsQR === "function") return Promise.resolve(window.jsQR);
-    if (!loading) loading = new Promise((ok, fail) => {
+  function loadScript(src) {
+    return new Promise((ok, fail) => {
       const s = document.createElement("script");
-      s.src = SRC;
+      s.src = src;
       s.async = true;
-      s.crossOrigin = "anonymous";
       s.onload = () => (typeof window.jsQR === "function" ? ok(window.jsQR) : fail(new Error("jsqr-missing")));
-      s.onerror = () => { loading = null; fail(new Error("jsqr-load")); };
+      s.onerror = () => fail(new Error("jsqr-load"));
       document.head.appendChild(s);
     });
+  }
+  function load() {
+    if (typeof window.jsQR === "function") return Promise.resolve(window.jsQR);
+    if (!loading) loading = loadScript(LOCAL).catch(() => loadScript(CDN));
     return loading;
   }
 

@@ -9,7 +9,7 @@ const http = require("http"), fs = require("fs"), path = require("path");
 const { handler, securityHeaders } = require("../backend/src/index.js");
 const root = path.join(__dirname, "../frontend");
 const port = Number(process.argv[2] || process.env.PORT || 5173);
-const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".xml": "application/xml; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".png": "image/png" };
+const types = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".json": "application/json; charset=utf-8", ".xml": "application/xml; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".png": "image/png" };
 
 // Local HTTP must not send HSTS or upgrade-insecure-requests, or the browser will refuse localhost.
 function localHeaders(extra, html) {
@@ -35,7 +35,12 @@ http.createServer(async (req, res) => {
   if (!p.startsWith(root) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404, localHeaders({})); return res.end("not found"); }
   let data = fs.readFileSync(p);
   const ext = path.extname(p);
+  const name = path.basename(p);
+  let type = types[ext] || "application/octet-stream";
+  let cache = "public, max-age=300";
+  if (name === "manifest.json") type = "application/manifest+json; charset=utf-8";
+  if (name === "sw.js") { type = "application/javascript; charset=utf-8"; cache = "no-cache"; }
   if (ext === ".html") data = Buffer.from(data.toString("utf8").replaceAll("__CANONICAL__", "http://" + (req.headers.host || "localhost") + "/"));
-  res.writeHead(200, localHeaders({ "content-type": types[ext] || "application/octet-stream" }, ext === ".html"));
+  res.writeHead(200, localHeaders({ "content-type": type, "cache-control": cache }, ext === ".html"));
   res.end(data);
 }).listen(port, () => console.log(`ScamShield dev server: http://localhost:${port}  (API at /api)`));

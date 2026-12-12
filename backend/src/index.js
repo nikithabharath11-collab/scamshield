@@ -95,6 +95,23 @@ async function idReports(ids) {
 
 // ---- Static frontend over HTTPS (used while CloudFront is unavailable) ----
 // The function fetches files from the public S3 website endpoint and returns them through API Gateway.
+function staticMeta(key) {
+  const base = String(key || "").split("?")[0];
+  if (base === "/manifest.json") return { type: "application/manifest+json; charset=utf-8", cache: "public, max-age=300" };
+  if (base === "/sw.js") return { type: "application/javascript; charset=utf-8", cache: "no-cache" };
+  const ext = (base.match(/\.[a-z0-9]+$/i) || [""])[0].toLowerCase();
+  const types = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "application/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".json": "application/json; charset=utf-8",
+    ".xml": "application/xml; charset=utf-8",
+    ".txt": "text/plain; charset=utf-8",
+  };
+  return { type: types[ext] || "", cache: "public, max-age=300" };
+}
 const siteCache = new Map();
 async function serveSite(route, event) {
   const origin = (process.env.SITE_ORIGIN || "").replace(/\/$/, "");
@@ -108,11 +125,13 @@ async function serveSite(route, event) {
   if (r.status === 404 && !/\.[a-z0-9]+$/i.test(key)) r = await fetch(origin + "/index.html"); // SPA fallback
   if (!r.ok) return json(r.status === 404 ? 404 : 502, { error: "not found" });
   let body = Buffer.from(await r.arrayBuffer());
-  const ctype = r.headers.get("content-type") || "application/octet-stream";
+  const meta = staticMeta(key);
+  const fetched = r.headers.get("content-type") || "";
+  const ctype = meta.type || fetched || "application/octet-stream";
   if (/html/i.test(ctype)) body = Buffer.from(body.toString("utf8").replaceAll("__CANONICAL__", canon));
   const res = { statusCode: 200, isBase64Encoded: true, body: body.toString("base64"),
-    headers: { ...securityHeaders(true), "content-type": ctype, "cache-control": "public, max-age=300" } };
-  siteCache.set(cacheKey, { at: Date.now(), res });
+    headers: { ...securityHeaders(true), "content-type": ctype, "cache-control": meta.cache } };
+  if (key !== "/sw.js") siteCache.set(cacheKey, { at: Date.now(), res });
   return res;
 }
 
@@ -260,6 +279,7 @@ exports.handler = async (event) => {
   }
 };
 
+exports.staticMeta = staticMeta;
 exports.securityHeaders = securityHeaders;
 exports.mergeBedrock = mergeBedrock;
 exports.isTestMode = isTestMode;
