@@ -54,7 +54,7 @@ Resources:
       CorsConfiguration:
         AllowOrigins: ["*"]          # anonymous, read-mostly API; no cookies or auth
         AllowMethods: [GET, POST, OPTIONS]
-        AllowHeaders: [content-type]
+        AllowHeaders: [content-type, x-test-mode, x-idempotency-key]
         MaxAge: 3600
       DefaultRouteSettings:
         ThrottlingBurstLimit: 20     # protects the Free plan from abuse
@@ -116,6 +116,37 @@ Resources:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
 
+  # Applied when the site is served by CloudFront. Lambda adds the same headers when it serves HTML.
+  # camera=(self) and microphone=(self) stay on so QR scanning and read-aloud keep working.
+  SecurityHeadersPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Condition: CdnOn
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub "${AWS::StackName}-security"
+        Comment: ScamShield browser security headers
+        SecurityHeadersConfig:
+          StrictTransportSecurity:
+            AccessControlMaxAgeSec: 63072000
+            IncludeSubdomains: true
+            Override: true
+          FrameOptions:
+            FrameOption: DENY
+            Override: true
+          ContentTypeOptions:
+            Override: true
+          ReferrerPolicy:
+            ReferrerPolicy: strict-origin-when-cross-origin
+            Override: true
+          ContentSecurityPolicy:
+            ContentSecurityPolicy: "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net https://*.execute-api.ap-south-1.amazonaws.com https://tessdata.projectnaptha.com; worker-src 'self' blob:; media-src 'self' blob:; upgrade-insecure-requests"
+            Override: true
+        CustomHeadersConfig:
+          Items:
+            - Header: Permissions-Policy
+              Value: "camera=(self), microphone=(self), geolocation=()"
+              Override: true
+
   SiteOAC:
     Type: AWS::CloudFront::OriginAccessControl
     Condition: CdnOn
@@ -147,6 +178,7 @@ Resources:
           Compress: true
           AllowedMethods: [GET, HEAD]
           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6   # Managed-CachingOptimized
+          ResponseHeadersPolicyId: !Ref SecurityHeadersPolicy
         CustomErrorResponses:
           - { ErrorCode: 403, ResponseCode: 200, ResponsePagePath: /index.html }
 

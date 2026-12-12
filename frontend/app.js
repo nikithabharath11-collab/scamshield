@@ -1,7 +1,36 @@
 /* ScamShield UI — vanilla JS, hash router, no build step. */
 (function () {
+  const canon = location.origin + location.pathname.replace(/[^/]*$/, "");
+  const canonUrl = canon.endsWith("/") ? canon : canon + "/";
+  const canonLink = document.getElementById("canonical");
+  if (canonLink) canonLink.setAttribute("href", canonUrl);
+  const ogUrl = document.querySelector('meta[property="og:url"]');
+  if (ogUrl) ogUrl.setAttribute("content", canonUrl);
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const ico = (d) => `<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const ICON = {
+    shield: '<path d="M12 3.5 19 6v5.5c0 4.2-2.9 7.1-7 8.5-4.1-1.4-7-4.3-7-8.5V6l7-2.5z"/>',
+    check: '<path d="M5 12.5 9.2 16.7 19 7"/>',
+    paste: '<rect x="8" y="3.5" width="10" height="6" rx="1"/><path d="M8 6H6.5A1.5 1.5 0 0 0 5 7.5v12A1.5 1.5 0 0 0 6.5 21h9A1.5 1.5 0 0 0 17 19.5V18"/><rect x="8" y="8" width="11" height="13" rx="1.5"/>',
+    image: '<rect x="4" y="5" width="16" height="14" rx="1.5"/><circle cx="9" cy="10" r="1.3"/><path d="m4 16 4.2-3.2L13 16l2-1.8L20 17"/>',
+    camera: '<path d="M4 8h3.2L9 6h6l1.8 2H20v11H4V8z"/><circle cx="12" cy="13.5" r="3"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v3.5"/>',
+    copy: '<rect x="8" y="8" width="11" height="12" rx="1.5"/><path d="M15 8V5.5A1.5 1.5 0 0 0 13.5 4h-7A1.5 1.5 0 0 0 5 5.5v11A1.5 1.5 0 0 0 6.5 18H8"/>',
+    phone: '<path d="M8 3.5h2.2l1 2.6-1.7 1a12 12 0 0 0 5.4 5.4l1-1.7 2.6 1V18a1.5 1.5 0 0 1-1.6 1.5A14.5 14.5 0 0 1 4.5 7 1.5 1.5 0 0 1 6 5.5h2z"/>',
+    alert: '<path d="M12 4 20.5 19h-17L12 4z"/><path d="M12 10v4.2M12 16.8h.01"/>',
+    flag: '<path d="M6 4v16"/><path d="M6 5h11l-2.2 3.2L17 11.5H6"/>',
+    download: '<path d="M12 4v11"/><path d="m8 11 4 4 4-4M5 19h14"/>',
+    share: '<circle cx="6" cy="12" r="2"/><circle cx="17" cy="7" r="2"/><circle cx="17" cy="17" r="2"/><path d="m8 11.2 7-3.2M8 12.8l7 3.2"/>',
+    search: '<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>',
+    users: '<circle cx="9" cy="8" r="2.4"/><path d="M4.5 18.5c.5-2.6 2.4-4 4.5-4s4 1.4 4.5 4"/><circle cx="16.5" cy="9" r="1.8"/><path d="M16 14.6c1.5.2 2.8 1 3.4 2.4"/>',
+    map: '<path d="m9 4-5 2v14l5-2 6 2 5-2V4l-5 2-6-2z"/><path d="M9 4v14M15 6v14"/>',
+    help: '<circle cx="12" cy="12" r="8"/><path d="M9.6 9.5a2.4 2.4 0 1 1 3.3 2.2c-.8.4-1.4.9-1.4 1.8V14.2"/><path d="M12 17h.01"/>',
+    globe: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4a14 14 0 0 1 0 16M12 4a14 14 0 0 0 0 16"/>',
+    eye: '<path d="M2.5 12S6.2 6.5 12 6.5 21.5 12 21.5 12 17.8 17.5 12 17.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.4"/>',
+    bank: '<path d="M4 10h16M6 10v7M10 10v7M14 10v7M18 10v7M3 17h18M12 3.5 20.5 8h-17L12 3.5z"/>',
+    chart: '<path d="M4 19V5M4 19h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+  };
   const LANGS = ["en", "hi", "kn", "ta"];
   let lang = LANGS.includes(localStorage.getItem("ss_lang")) ? localStorage.getItem("ss_lang") : "en";
   let simple = localStorage.getItem("ss_simple") === "1";
@@ -11,7 +40,9 @@
   const CITIES = ["Bengaluru", "Hyderabad", "Delhi", "Mumbai", "Pune", "Chennai", "Kolkata", "Jaipur", "Lucknow", "Patna", "Ahmedabad", "Kochi", "Indore", "Bhubaneswar", "Guwahati"];
   const CHANNELS = ["sms", "whatsapp", "call", "link", "email", "other"];
 
-  const state = { text: "", analyzed: "", result: null, busy: false, reportOpen: false, reportMsg: "", stats: null, ai: "", lookup: null, ocr: "", card: null };
+  const state = { text: "", analyzed: "", result: null, busy: false, reportOpen: false, reportMsg: "", reportKey: "", stats: null, ai: "", lookup: null, ocr: "", card: null, cardBlob: null, qrOn: false, qrStream: null, qrTimer: 0 };
+  let checkGen = 0;
+  const testOn = () => localStorage.getItem("ss_test") === "1";
 
   /* ---------- Explainability: highlight the exact triggering words ---------- */
   function highlighted(text, signals) {
@@ -36,47 +67,148 @@
     return [t("v_" + r.verdict) + ".", t("vs_" + r.verdict), reasons, r.verdict !== "safe" ? t("alertFoot") : ""].join(" ");
   }
   function speak(r) {
-    if (!("speechSynthesis" in window) || !r) return false;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(speakText(r));
-    u.lang = LOCALE[lang]; u.rate = simple ? 0.85 : 0.95;
-    const v = (window.speechSynthesis.getVoices() || []).find((x) => x.lang && x.lang.toLowerCase().startsWith(lang));
-    if (v) u.voice = v;
-    window.speechSynthesis.speak(u);
-    return true;
+    try {
+      const synth = window.speechSynthesis;
+      if (!synth || typeof window.SpeechSynthesisUtterance !== "function" || !r) return false;
+      synth.cancel();
+      const u = new SpeechSynthesisUtterance(speakText(r));
+      u.lang = LOCALE[lang]; u.rate = simple ? 0.85 : 0.95;
+      u.onerror = () => {};
+      let voices = [];
+      try { voices = synth.getVoices() || []; } catch { voices = []; }
+      const v = voices.find((x) => x.lang && x.lang.toLowerCase().startsWith(lang));
+      if (v) u.voice = v;
+      synth.speak(u);
+      if (synth.paused) synth.resume();
+      return true;
+    } catch { return false; }
   }
 
   /* ---------- Shareable scam-alert card (canvas -> PNG, no server) ---------- */
-  function wrap(ctx, text, x, y, maxW, lh, maxLines) {
-    const words = String(text).split(/\s+/); let line = "", n = 0;
-    for (const w of words) {
-      const test = line ? line + " " + w : w;
-      if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; if (++n >= maxLines - 1) break; } else line = test;
+  function linesOf(ctx, text, maxW) {
+    const out = [];
+    const words = String(text || "").split(/\s+/).filter(Boolean);
+    let line = "";
+    const push = (s) => { if (s) out.push(s); };
+    for (let word of words) {
+      while (word && ctx.measureText(word).width > maxW && word.length > 1) {
+        if (line) { push(line); line = ""; }
+        let cut = word.length - 1;
+        while (cut > 1 && ctx.measureText(word.slice(0, cut)).width > maxW) cut--;
+        push(word.slice(0, cut));
+        word = word.slice(cut);
+      }
+      const test = line ? line + " " + word : word;
+      if (line && ctx.measureText(test).width > maxW) { push(line); line = word; }
+      else line = test;
     }
-    if (line) { ctx.fillText(line, x, y); y += lh; }
-    return y;
+    push(line);
+    return out;
   }
   function alertCard(r) {
     const c = document.createElement("canvas"); c.width = 1080; c.height = 1080;
-    const ctx = c.getContext("2d"); const F = '"Noto Sans","Noto Sans Devanagari","Noto Sans Kannada","Noto Sans Tamil",system-ui,sans-serif';
-    const g = ctx.createLinearGradient(0, 0, 0, 1080); g.addColorStop(0, r.verdict === "safe" ? "#166534" : "#b91c1c"); g.addColorStop(1, "#0f172a");
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1080);
-    ctx.fillStyle = "#fff"; ctx.font = "800 84px " + F; ctx.fillText((r.verdict === "safe" ? "✅ " : "⚠️ ") + t("alertHead"), 70, 150);
-    ctx.font = "700 54px " + F; ctx.fillStyle = "#fde68a"; ctx.fillText(t("v_" + r.verdict) + " · " + r.score + "/100", 70, 240);
-    if (r.scamType) { ctx.fillStyle = "#fff"; ctx.font = "600 44px " + F; ctx.fillText(t("t_" + r.scamType), 70, 310); }
-    ctx.font = "400 38px " + F; ctx.fillStyle = "#f1f5f9"; let y = 400;
-    for (const s of r.signals.slice(0, 3)) { y = wrap(ctx, "• " + pick(s), 70, y, 940, 50, 3) + 18; }
-    ctx.fillStyle = "#fff"; ctx.fillRect(70, 860, 940, 4);
-    ctx.font = "700 40px " + F; wrap(ctx, t("alertFoot"), 70, 930, 940, 50, 2);
-    ctx.font = "400 30px " + F; ctx.fillStyle = "#cbd5e1"; ctx.fillText("🛡️ " + t("checkedWith") + " · " + location.host, 70, 1040);
+    const ctx = c.getContext("2d"); const F = 'system-ui,"Segoe UI",Roboto,sans-serif';
+    ctx.fillStyle = "#F5F7FA"; ctx.fillRect(0, 0, 1080, 1080);
+    ctx.fillStyle = "#FF9933"; ctx.fillRect(0, 0, 360, 14);
+    ctx.fillStyle = "#FFFFFF"; ctx.fillRect(360, 0, 360, 14);
+    ctx.fillStyle = "#138808"; ctx.fillRect(720, 0, 360, 14);
+    ctx.fillStyle = "#0B1F4D"; ctx.fillRect(0, 14, 1080, 250);
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 5; ctx.lineJoin = "round";
+    ctx.beginPath(); ctx.moveTo(86, 58); ctx.lineTo(118, 70); ctx.lineTo(118, 98); ctx.lineTo(86, 118); ctx.lineTo(54, 98); ctx.lineTo(54, 70); ctx.closePath(); ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.font = "700 22px " + F; ctx.fillText("SCAMSHIELD", 138, 96);
+    const head = r.verdict === "safe" ? t("v_safe") : t("protectHead");
+    ctx.font = "700 56px " + F; ctx.fillText(head, 70, 170);
+    ctx.font = "650 32px " + F; ctx.fillText(t("v_" + r.verdict) + "  ·  " + r.score + "/100", 70, 222);
+    const blocks = [];
+    if (r.scamType) blocks.push(t("t_" + r.scamType));
+    const trick = r.anatomy && r.anatomy.tricks && r.anatomy.tricks.find((x) => x.decoded);
+    const spoof = r.anatomy && r.anatomy.domains && r.anatomy.domains[0];
+    if (trick) blocks.push((trick.original || "") + " → " + trick.decoded);
+    if (spoof) blocks.push(spoof.brand + " is only the subdomain. Real site: " + spoof.root);
+    for (const s of r.signals.slice(0, 4)) blocks.push(pick(s));
+    let size = 30;
+    let lines = [];
+    let lh = 40;
+    while (size >= 20) {
+      ctx.font = "450 " + size + "px " + F;
+      lh = Math.round(size * 1.38);
+      lines = [];
+      for (const block of blocks) { lines.push(...linesOf(ctx, block, 940)); lines.push(""); }
+      if (320 + lines.length * lh < 960) break;
+      size -= 2;
+    }
+    ctx.fillStyle = "#141413"; ctx.font = "450 " + size + "px " + F;
+    let y = 330;
+    for (const line of lines) { if (line) ctx.fillText(line, 70, y); y += lh; }
+    ctx.strokeStyle = "#E6EAF0"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(70, 980); ctx.lineTo(1010, 980); ctx.stroke();
+    ctx.fillStyle = "#0B1F4D"; ctx.font = "650 26px " + F;
+    ctx.fillText(t("alertFoot"), 70, 1048);
     return c;
   }
+  function savePng(data) {
+    if (!data) return false;
+    const url = data instanceof Blob ? URL.createObjectURL(data) : data;
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "scamshield-alert.png";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    if (data instanceof Blob) setTimeout(() => URL.revokeObjectURL(url), 1500);
+    return true;
+  }
+  async function copyText(text) {
+    const value = String(text || "");
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(value);
+        return true;
+      }
+    } catch { /* fall through to a selected textarea */ }
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = value;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "0";
+      ta.style.left = "0";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, value.length);
+      const ok = document.execCommand && document.execCommand("copy");
+      ta.remove();
+      return !!ok;
+    } catch { return false; }
+  }
   const appLink = () => location.origin + location.pathname;
+  const TRICK_LABEL = { spaced_letters: "anatomySpaced", leet: "anatomyLeet", spaced_url: "anatomyUrl", dotted: "anatomyDots", zero_width: "anatomyZero" };
+  function anatomyBlock(r) {
+    const tricks = (r.anatomy && r.anatomy.tricks) || [];
+    const domains = (r.anatomy && r.anatomy.domains) || [];
+    if (!tricks.length && !domains.length) return "";
+    const rows = tricks.map((tr) => `<p class="trick"><span>${esc(t(TRICK_LABEL[tr.kind] || "anatomyTitle"))}</span>${tr.original ? `<code>${esc(tr.original)}</code>` : ""}<span aria-hidden="true">→</span><b class="decoded">${esc(tr.decoded || "removed")}</b></p>`).join("");
+    const doms = domains.map((d) => `<p class="trick"><span class="domain-split"><span class="brand">${esc(d.host.slice(0, Math.max(0, d.host.length - d.root.length - 1)))}</span>.<span class="root">${esc(d.root)}</span></span></p><p class="muted">${esc(t("anatomySpoof"))}</p>`).join("");
+    return `<section class="anatomy"><h3>${esc(t("anatomyTitle"))}</h3>${rows}${doms}</section>`;
+  }
+  function upiBlock(r) {
+    const rows = r.upi || [];
+    if (!rows.length) return "";
+    const hot = rows.some((p) => p.flags && p.flags.length);
+    const body = rows.map((p) => `<p class="upi-row">${p.pn ? `<span><b>${esc(t("upiPayee"))}</b> ${esc(p.pn)}</span> ` : ""}${p.pa ? `<span><b>${esc(t("upiVpa"))}</b> ${esc(p.pa)}</span> ` : ""}${p.am ? `<span><b>${esc(t("upiAmount"))}</b> ₹${esc(p.am)}</span> ` : ""}${p.tn ? `<span><b>${esc(t("upiNote"))}</b> ${esc(p.tn)}</span>` : ""}</p>`).join("");
+    return `<section class="upi-box ${hot ? "" : "upi-safe"}"><h3>${esc(t("upiTitle"))}</h3>${body}<p>${esc(t("upiPin"))}</p></section>`;
+  }
+  function stopQr() {
+    if (state.qrTimer) cancelAnimationFrame(state.qrTimer);
+    state.qrTimer = 0; state.qrOn = false;
+    if (state.qrStream) { state.qrStream.getTracks().forEach((tr) => tr.stop()); state.qrStream = null; }
+  }
 
   /* ---------- Check screen ---------- */
   function verdictCard(r) {
     const v = r.verdict;
-    const icon = v === "scam" ? "🚨" : v === "suspicious" ? "⚠️" : "✅";
+    const icon = v === "scam" ? ico(ICON.alert) : v === "suspicious" ? ico(ICON.alert) : ico(ICON.check);
     return `
     <section class="result v-${v}" aria-live="polite">
       <div class="verdict-head">
@@ -87,43 +219,46 @@
         <div class="meter-fill" style="width:${Math.max(4, r.score)}%"></div>
       </div>
       <p class="meter-label">${esc(t("riskScore"))}: <b>${r.score}/100</b>${r.scamType ? ` · ${esc(t("t_" + r.scamType))}` : ""}</p>
-      ${r.signals.length ? `<h3>${esc(t("why"))}</h3>
+      ${r.verdict !== "safe" && r.signals.length ? `<h3>${esc(t("why"))}</h3>
       <ul class="signals">${r.signals.map((s) => `<li><span class="w">+${s.weight}</span><div>${esc(pick(s))}${s.match ? `<q>${esc(s.match)}</q>` : ""}</div></li>`).join("")}</ul>` : ""}
-      ${state.analyzed && r.signals.some((s) => s.span) ? `<h3>🔎 ${esc(t("hlTitle"))}</h3><div class="hl-msg" id="hlMsg">${highlighted(state.analyzed, r.signals)}</div><p class="hl-tip" id="hlTip" hidden></p>` : ""}
-      ${r.idReports && r.idReports.length ? `<h3>📇 ${esc(t("idsTitle"))}</h3><ul class="ids">${r.idReports.map((x) => `<li class="${x.reports ? "id-hot" : ""}"><b>${x.kind === "upi" ? "UPI" : "📞"} ${esc(x.masked)}</b><span>${x.reports ? "🚩 " + esc(t("reportedTimes").replace("{n}", x.reports)) : esc(t("notReported"))}</span></li>`).join("")}</ul>` : ""}
+      ${anatomyBlock(r)}
+      ${upiBlock(r)}
+      ${r.verdict !== "safe" && state.analyzed && r.signals.some((s) => s.span) ? `<h3>${esc(t("hlTitle"))}</h3><div class="hl-msg" id="hlMsg">${highlighted(state.analyzed, r.signals)}</div><p class="hl-tip" id="hlTip" hidden></p>` : ""}
+      ${r.idReports && r.idReports.length ? `<h3>${esc(t("idsTitle"))}</h3><ul class="ids">${r.idReports.map((x) => `<li class="${x.reports ? "id-hot" : ""}"><b>${x.kind === "upi" ? "UPI" : esc(t("ch_call"))} ${esc(x.masked)}</b><span>${x.reports ? esc(t("reportedTimes").replace("{n}", x.reports)) : esc(t("notReported"))}</span></li>`).join("")}</ul>` : ""}
       <h3>${esc(t("whatNow"))}</h3>
       <ol class="advice">${r.advice.map((a) => `<li>${esc(pick(a))}</li>`).join("")}</ol>
       <div class="actions">
-        ${v !== "safe" ? `<button class="btn btn-danger" id="openReport">🚩 ${esc(t("reportBtn"))}</button>` : ""}
-        <button class="btn btn-wa" id="shareResult">💬 ${esc(t("warnFamily"))}</button>
-        <button class="btn btn-ghost" id="speakBtn">🔊 ${esc(t("readAloud"))}</button>
-        <button class="btn btn-ghost" id="alertCardBtn">🖼️ ${esc(t("alertCard"))}</button>
-        ${(window.SS_CONFIG || {}).explainEnabled ? `<button class="btn btn-ghost" id="aiBtn">✨ ${esc(t("explainMore"))}</button>` : ""}
+        <button class="btn btn-ghost" id="speakBtn">${ico(ICON.mic)} ${esc(t("readAloud"))}</button>
+        ${v !== "safe" ? `<button class="btn btn-danger" id="openReport">${ico(ICON.flag)} ${esc(t("reportBtn"))}</button>` : ""}
+        <button class="btn btn-ghost" id="alertCardBtn">${ico(ICON.image)} ${esc(t("alertCard"))}</button>
+        <button class="btn btn-wa" id="shareResult">${ico(ICON.share)} ${esc(t("warnFamily"))}</button>
+        ${(window.SS_CONFIG || {}).explainEnabled ? `<button class="btn btn-ghost" id="aiBtn">${esc(t("explainMore"))}</button>` : ""}
       </div>
       ${state.ai ? `<div class="ai-box">${esc(state.ai).replace(/\n/g, "<br>")}<small>${esc(t("aiNote"))}</small></div>` : ""}
-      <p class="where">${r.where === "cloud" ? "☁️ " + esc(t("checkedCloud")) : "📱 " + esc(t("checkedDevice"))} · engine ${esc(r.engine)}</p>
+      <p class="where">${r.where === "cloud" ? esc(t("checkedCloud")) : esc(t("checkedDevice"))} · ${esc(r.engine)}</p>
       ${state.card ? `<div class="alert-card" id="alertCardBox"><p class="muted">${esc(t("alertCardSub"))}</p><img id="alertCardImg" alt="${esc(t("alertCard"))}" src="${state.card}"/>
-        <div class="actions"><button class="btn btn-wa" id="shareCard">💬 ${esc(t("shareCard"))}</button><a class="btn btn-ghost" id="downloadCard" href="${state.card}" download="scamshield-alert.png">⬇️ ${esc(t("download"))}</a></div></div>` : ""}
+        <div class="actions"><button class="btn btn-wa" id="shareCard" type="button">${ico(ICON.share)} ${esc(t("shareCard"))}</button><button class="btn btn-ghost" id="downloadCard" type="button">${ico(ICON.download)} ${esc(t("download"))}</button></div></div>` : ""}
       ${v !== "safe" ? authPanel(r) : ""}
       ${state.reportOpen ? reportForm(r) : ""}
-      ${state.reportMsg ? `<p class="ok-msg">✅ ${esc(state.reportMsg)}</p>` : ""}
+      ${state.reportMsg ? `<p class="ok-msg">${esc(state.reportMsg)}</p>` : ""}
     </section>`;
   }
 
   function authPanel(r) {
     const summary = Detector.complaintSummary(state.analyzed || state.text, r);
-    return `<div class="auth" id="authPanel"><h3>🚨 ${esc(t("authTitle"))}</h3><p class="muted">${esc(t("authSub"))}</p>
-      <div class="actions"><a class="btn btn-danger" id="call1930" href="tel:1930">📞 ${esc(t("call1930"))}</a>
-      <a class="btn btn-primary" id="openPortal" href="https://cybercrime.gov.in/" target="_blank" rel="noopener">🌐 ${esc(t("openPortal"))}</a></div>
+    return `<div class="auth" id="authPanel"><h3>${esc(t("authTitle"))}</h3><p class="muted">${esc(t("authSub"))}</p>
+      <ol class="emergency"><li>${esc(t("emergency1"))}</li><li>${esc(t("emergency2"))}</li><li>${esc(t("emergency3"))}</li></ol>
+      <div class="actions"><a class="btn btn-danger" id="call1930" href="tel:1930">${ico(ICON.phone)} ${esc(t("call1930"))}</a>
+      <a class="btn btn-primary" id="openPortal" href="https://cybercrime.gov.in/" target="_blank" rel="noopener">${ico(ICON.globe)} ${esc(t("openPortal"))}</a></div>
       <label class="small">${esc(t("complaintTitle"))}<textarea id="complaintText" rows="8">${esc(summary)}</textarea></label>
-      <button class="btn btn-ghost block" id="copyComplaint">📋 ${esc(t("copySummary"))}</button></div>`;
+      <button class="btn btn-ghost block" id="copyComplaint">${ico(ICON.copy)} ${esc(t("copySummary"))}</button></div>`;
   }
 
   function reportForm(r) {
     const types = Detector.SCAM_TYPES;
     const saved = localStorage.getItem("ss_city") || "Bengaluru";
     return `<form class="report" id="reportForm">
-      <h3>🚩 ${esc(t("reportTitle"))}</h3><p class="muted">${esc(t("reportSub"))}</p>
+      <h3>${esc(t("reportTitle"))}</h3><p class="muted">${esc(t("reportSub"))}</p>
       <label>${esc(t("type"))}<select name="type">${types.map((x) => `<option value="${x}" ${x === r.scamType ? "selected" : ""}>${esc(t("t_" + x))}</option>`).join("")}</select></label>
       <label>${esc(t("city"))}<input name="city" list="cityList" value="${esc(saved)}" maxlength="40" required/>
         <datalist id="cityList">${CITIES.map((c) => `<option value="${c}">`).join("")}</datalist></label>
@@ -136,27 +271,31 @@
   function viewCheck() {
     return `
     <section class="hero">
-      <h1>🛡️ ${esc(t("heroTitle"))}</h1>
+      <h1>${esc(t("heroTitle"))}</h1>
       <p class="lead">${esc(t("heroSub"))}</p>
       <div class="input-card">
         <textarea id="msg" rows="5" maxlength="4000" placeholder="${esc(t("placeholder"))}" aria-label="${esc(t("placeholder"))}">${esc(state.text)}</textarea>
         <div class="input-row">
-          <button class="btn btn-ghost sm" id="pasteBtn" type="button">📋 ${esc(t("paste"))}</button>
-          <button class="btn btn-ghost sm" id="clearBtn" type="button">${esc(t("clear"))}</button>
-          <label class="btn btn-ghost sm" id="ocrLabel">🖼️ ${esc(t("ocrBtn"))}<input type="file" id="ocrFile" accept="image/*" hidden /></label>
-          <button class="btn btn-primary" id="checkBtn" type="button" ${state.busy ? "disabled" : ""}>${esc(state.busy ? t("checking") : t("check"))} →</button>
+          <div class="tool-left">
+            <button class="btn btn-ghost sm" id="pasteBtn" type="button">${ico(ICON.paste)} ${esc(t("paste"))}</button>
+            <label class="btn btn-ghost sm" id="ocrLabel">${ico(ICON.image)} ${esc(t("ocrBtn"))}<input type="file" id="ocrFile" accept="image/*" hidden /></label>
+            <button class="btn btn-ghost sm" id="qrBtn" type="button">${ico(ICON.camera)} ${esc(state.qrOn ? t("qrStop") : t("qrBtn"))}</button>
+            <button class="btn btn-ghost sm" id="clearBtn" type="button">${esc(t("clear"))}</button>
+          </div>
+          <button class="btn btn-primary" id="checkBtn" type="button" ${state.busy ? "disabled" : ""}>${esc(state.busy ? t("checking") : t("check"))}</button>
         </div>
       </div>
+      ${state.qrOn ? `<div class="qr-box"><video id="qrVideo" playsinline muted></video></div>` : ""}
       ${state.ocr ? `<p class="ocr-status" id="ocrStatus">${esc(state.ocr)}</p>` : ""}
       <p class="muted small">${esc(t("tryExample"))}</p>
-      <div class="chips">${Object.keys(EXAMPLES).map((k) => `<button class="chip-btn" data-ex="${k}">${esc(t(k))}</button>`).join("")}</div>
+      <div class="chips">${Object.keys(EXAMPLES).map((k) => `<button class="chip-btn" data-ex="${k}" type="button">${esc(t(k))}</button>`).join("")}</div>
     </section>
     ${state.result ? verdictCard(state.result) : ""}
-    <section class="card lookup"><h3>📇 ${esc(t("lookupTitle"))}</h3><p class="muted small">${esc(t("lookupSub"))}</p>
+    <section class="card lookup"><h2>${ico(ICON.search)} ${esc(t("lookupTitle"))}</h2><p class="muted small">${esc(t("lookupSub"))}</p>
       <form id="lookupForm" class="lookup-row"><input id="lookupId" name="q" inputmode="text" autocomplete="off" placeholder="${esc(t("lookupPh"))}" maxlength="80"/><button class="btn btn-primary sm" type="submit">${esc(t("lookupBtn"))}</button></form>
       ${state.lookup ? `<p class="lookup-res ${state.lookup.reports ? "id-hot" : ""}" id="lookupRes">${esc(state.lookup.msg)}</p>` : ""}</section>
-    <section class="rules"><h3>🟢 ${esc(t("rulesTitle"))}</h3><ol>${["r1", "r2", "r3", "r4", "r5"].map((k) => `<li>${esc(t(k))}</li>`).join("")}</ol></section>
-    <a class="sos" href="tel:1930">📞 ${esc(t("helpCall"))} — ${esc(lang === "hi" ? "पैसे गए? तुरंत कॉल करें" : "lost money? call now")}</a>
+    <section class="rules"><h2>${esc(t("rulesTitle"))}</h2><ol>${["r1", "r2", "r3", "r4", "r5"].map((k) => `<li>${esc(t(k))}</li>`).join("")}</ol></section>
+    <a class="sos" href="tel:1930">${ico(ICON.phone)} ${esc(t("helpCall"))}</a>
     <p class="disclaimer">${esc(t("disclaimer"))}</p>`;
   }
 
@@ -183,24 +322,24 @@
     const maxD = Math.max(1, ...s.daily.map((x) => x.count));
     return `
     <section>
-      <h2 class="page-title">🗺️ ${esc(t("trendsTitle"))}</h2>
+      <h1 class="page-title">${esc(t("trendsTitle"))}</h1>
       <p class="muted">${esc(t("trendsSub"))}</p>
-      <p class="sample-note">🧪 ${esc(t("sampleNote"))}</p>
+      <p class="sample-note">${esc(t("sampleNote"))} ${esc(t("liveNote"))}</p>
       <div class="kpis"><div><b>${s.total}</b><span>${esc(t("reportsTotal"))}</span></div><div class="k-real"><b>${s.real}</b><span>${esc(t("realReports"))}</span></div><div class="k-sample"><b>${s.sample}</b><span>${esc(t("sampleReports"))}</span></div></div>
       <div class="card">${mapSvg(s.byCity)}</div>
-      <div class="card"><h3>${esc(t("topScams"))}</h3>
+      <div class="card"><h2>${esc(t("topScams"))}</h2>
         ${s.byType.map((x) => `<div class="hbar"><span>${esc(t("t_" + x.type))}</span><div><i style="width:${(x.count / maxT) * 100}%"></i></div><b>${x.count}</b></div>`).join("")}
       </div>
-      <div class="card"><h3>${esc(t("last14"))}</h3>
+      <div class="card"><h2>${esc(t("last14"))}</h2>
         <div class="spark">${s.daily.map((d) => `<i title="${d.date}: ${d.count}" style="height:${8 + (d.count / maxD) * 72}px"></i>`).join("")}</div>
       </div>
-      <div class="card"><h3>${esc(t("byCity"))}</h3>
+      <div class="card"><h2>${esc(t("byCity"))}</h2>
         <table class="tbl"><tbody>${s.byCity.map((c) => `<tr><td>${esc(c.city)}</td><td>${esc(t("t_" + c.topType))}</td><td><b>${c.count}</b>${c.real ? ` <span class="tag-real">${c.real} ${esc(t("realReports"))}</span>` : ""}</td></tr>`).join("")}</tbody></table>
       </div>
-      <div class="card"><h3>${esc(t("recent"))}</h3>
+      <div class="card"><h2>${esc(t("recent"))}</h2>
         <ul class="recent">${s.recent.map((r) => `<li><span>${esc(t("t_" + r.type))}</span><small>${esc(r.city)} · ${esc(t("ch_" + r.channel))} · ${new Date(r.createdAt).toLocaleDateString(LOCALE[lang], { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}</small>${r.sample ? `<em class="tag-sample">${esc(t("sample"))}</em>` : `<em class="tag-real">${esc(t("realReports"))}</em>`}</li>`).join("")}</ul>
       </div>
-      <p class="where">${s.where === "cloud" ? "☁️ " + esc(t("online")) : "📱 " + esc(t("offline"))}</p>
+      <p class="where">${s.where === "cloud" ? esc(t("online")) : esc(t("offline"))}</p>
     </section>`;
   }
 
@@ -209,15 +348,15 @@
   function viewFamily() {
     return `
     <section>
-      <h2 class="page-title">👨‍👩‍👧 ${esc(t("familyTitle"))}</h2>
+      <h1 class="page-title">${esc(t("familyTitle"))}</h1>
       <p class="muted">${esc(t("familySub"))}</p>
       ${FAMILY_CARDS.map((c, i) => `
         <article class="card share-card">
-          <div class="share-head"><span class="big-ico">${c.icon}</span><h3>${esc(t("t_" + c.type))}</h3></div>
+          <div class="share-head"><h2>${esc(t("t_" + c.type))}</h2></div>
           <pre class="share-text">${esc(c.text)}</pre>
           <div class="actions">
-            <a class="btn btn-wa" href="${waLink(c.text + "\n— via ScamShield")}" target="_blank" rel="noopener">💬 ${esc(t("shareWA"))}</a>
-            <button class="btn btn-ghost" data-copy="${i}">📋 ${esc(t("copy"))}</button>
+            <a class="btn btn-wa" href="${waLink(c.text + "\n— via ScamShield")}" target="_blank" rel="noopener">${ico(ICON.share)} ${esc(t("shareWA"))}</a>
+            <button class="btn btn-ghost" data-copy="${i}">${ico(ICON.copy)} ${esc(t("copy"))}</button>
           </div>
         </article>`).join("")}
     </section>`;
@@ -227,12 +366,12 @@
   function viewHelp() {
     return `
     <section>
-      <h2 class="page-title">🆘 ${esc(t("helpTitle"))}</h2>
-      <a class="help-item urgent" href="tel:1930"><b>📞 ${esc(t("helpCall"))}</b><span>${esc(t("helpCallSub"))}</span></a>
-      <a class="help-item" href="https://cybercrime.gov.in" target="_blank" rel="noopener"><b>🌐 ${esc(t("helpPortal"))}</b><span>${esc(t("helpPortalSub"))}</span></a>
-      <a class="help-item" href="https://sancharsaathi.gov.in/sfc/" target="_blank" rel="noopener"><b>👁️ ${esc(t("helpChakshu"))}</b><span>${esc(t("helpChakshuSub"))}</span></a>
-      <div class="help-item"><b>🏦 ${esc(t("helpBank"))}</b><span>${esc(t("helpBankSub"))}</span></div>
-      <h3 class="section-title">📊 ${esc(t("factsTitle"))}</h3>
+      <h1 class="page-title">${esc(t("helpTitle"))}</h1>
+      <a class="help-item urgent" href="tel:1930"><b>${ico(ICON.phone)} ${esc(t("helpCall"))}</b><span>${esc(t("helpCallSub"))}</span></a>
+      <a class="help-item" href="https://cybercrime.gov.in" target="_blank" rel="noopener"><b>${ico(ICON.globe)} ${esc(t("helpPortal"))}</b><span>${esc(t("helpPortalSub"))}</span></a>
+      <a class="help-item" href="https://sancharsaathi.gov.in/sfc/" target="_blank" rel="noopener"><b>${ico(ICON.eye)} ${esc(t("helpChakshu"))}</b><span>${esc(t("helpChakshuSub"))}</span></a>
+      <div class="help-item"><b>${ico(ICON.bank)} ${esc(t("helpBank"))}</b><span>${esc(t("helpBankSub"))}</span></div>
+      <h2 class="section-title">${esc(t("factsTitle"))}</h2>
       <div class="facts">${FACTS.map((f) => `<div class="fact"><b>${esc(f.big)}</b><span>${esc(pick(f))}</span><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.src)}</a></div>`).join("")}</div>
       <p class="disclaimer">${esc(t("disclaimer"))}</p>
     </section>`;
@@ -242,7 +381,10 @@
   function shareTextFor(r) {
     const v = t("v_" + r.verdict);
     const reasons = r.signals.slice(0, 3).map((s) => "• " + pick(s)).join("\n");
-    return `⚠️ ${t("alertHead")} — 🛡️ ScamShield: "${v}" (${r.score}/100)${r.scamType ? " · " + t("t_" + r.scamType) : ""}\n${reasons}\n\n${t("alertFoot")} / cybercrime.gov.in\n${t("checkedWith")}: ${appLink()}`;
+    const trick = r.anatomy && r.anatomy.tricks && r.anatomy.tricks.find((x) => x.decoded);
+    const spoof = r.anatomy && r.anatomy.domains && r.anatomy.domains[0];
+    const extra = [trick ? (trick.original + " → " + trick.decoded) : "", spoof ? (spoof.brand + " subdomain, real site " + spoof.root) : ""].filter(Boolean).join("\n");
+    return `${t("protectHead")}\nScamShield: ${v} (${r.score}/100)${r.scamType ? " · " + t("t_" + r.scamType) : ""}\n${reasons}${extra ? "\n" + extra : ""}\n\n${t("alertFoot")}\ncybercrime.gov.in\n${t("checkedWith")}: ${appLink()}`;
   }
 
   function render() {
@@ -254,9 +396,10 @@
     document.querySelectorAll("[data-i18n]").forEach((el) => (el.textContent = t(el.dataset.i18n)));
     const sel = $("#langSel"); if (sel) sel.value = lang;
     document.body.classList.toggle("simple", simple);
-    const sb = $("#simpleBtn"); if (sb) { sb.setAttribute("aria-pressed", String(simple)); sb.title = t("simpleMode"); sb.textContent = simple ? "👓 A+" : "👓"; }
+    const sb = $("#simpleBtn"); if (sb) { sb.setAttribute("aria-pressed", String(simple)); sb.title = t("simpleMode"); sb.textContent = simple ? "Aa+" : "Aa"; }
+    const tb = $("#testBtn"); if (tb) { const on = testOn(); tb.setAttribute("aria-pressed", String(on)); tb.title = t("testMode"); tb.textContent = on ? "Test ON" : "Test"; }
     const chip = $("#syncChip");
-    chip.textContent = Api.online ? "☁️ " + t("online") : "📱 " + t("offline");
+    chip.textContent = Api.online ? "CLOUD CONNECTED" : "OFFLINE MODE";
     chip.className = "chip " + (Api.online ? "chip-ok" : "chip-muted");
   }
 
@@ -264,8 +407,11 @@
     const text = ($("#msg") || {}).value || state.text;
     state.text = text;
     if (!text.trim()) { $("#msg").focus(); return; }
-    state.busy = true; state.reportOpen = false; state.reportMsg = ""; state.ai = ""; state.card = null; render();
-    state.result = await Api.analyze(text); state.analyzed = text.slice(0, 4000);
+    const gen = ++checkGen;
+    state.busy = true; state.reportOpen = false; state.reportMsg = ""; state.ai = ""; state.card = null; state.cardBlob = null; render();
+    const result = await Api.analyze(text);
+    if (gen !== checkGen) return;
+    state.result = result; state.analyzed = text.slice(0, 4000);
     if (!state.result.ids) state.result.ids = Detector.extractIds(text).map((n) => ({ kind: n.kind, value: n.value, span: [n.start, n.end] }));
     state.busy = false; render();
     if (simple) speak(state.result);
@@ -274,23 +420,61 @@
 
   document.addEventListener("click", async (e) => {
     const el = e.target.closest("button, a"); if (!el) return;
+    if (el.id === "testBtn") { localStorage.setItem("ss_test", testOn() ? "0" : "1"); render(); return; }
     if (el.id === "simpleBtn") { simple = !simple; localStorage.setItem("ss_simple", simple ? "1" : "0"); render(); if (simple && state.result) speak(state.result); return; }
-    if (el.id === "speakBtn") { speak(state.result); return; }
-    if (el.id === "alertCardBtn") { try { state.card = alertCard(state.result).toDataURL("image/png"); } catch { state.card = null; } render(); const b = $("#alertCardBox"); if (b) b.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+    if (el.id === "qrBtn") {
+      if (state.qrOn) { stopQr(); render(); return; }
+      startQr(); return;
+    }
+    if (el.id === "speakBtn") { if (!speak(state.result)) el.textContent = t("noVoice"); return; }
+    if (el.id === "alertCardBtn") {
+      try {
+        const canvas = alertCard(state.result);
+        state.card = canvas.toDataURL("image/png");
+        state.cardBlob = await new Promise((ok) => canvas.toBlob((b) => ok(b), "image/png"));
+      } catch { state.card = null; state.cardBlob = null; }
+      render(); const b = $("#alertCardBox"); if (b) b.scrollIntoView({ behavior: "smooth", block: "center" }); return;
+    }
+    if (el.id === "downloadCard") { e.preventDefault(); savePng(state.cardBlob || state.card); return; }
     if (el.id === "shareCard") {
       const txt = shareTextFor(state.result);
+      const blob = state.cardBlob;
       try {
-        const blob = await (await fetch(state.card)).blob(); const file = new File([blob], "scamshield-alert.png", { type: "image/png" });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: txt }); return; }
-      } catch {}
-      window.open(waLink(txt), "_blank", "noopener"); return;
+        if (blob && navigator.canShare && navigator.canShare({ files: [new File([blob], "scamshield-alert.png", { type: "image/png" })] })) {
+          await navigator.share({ files: [new File([blob], "scamshield-alert.png", { type: "image/png" })], text: txt });
+          return;
+        }
+      } catch (err) { if (err && err.name === "AbortError") return; }
+      savePng(blob || state.card);
+      window.open(waLink(txt), "_blank", "noopener");
+      return;
     }
-    if (el.id === "copyComplaint") { const ta = $("#complaintText"); try { await navigator.clipboard.writeText(ta.value); } catch { ta.select(); document.execCommand && document.execCommand("copy"); } el.textContent = "✅ " + t("copied"); return; }
+    if (el.id === "copyComplaint") {
+      const ta = $("#complaintText");
+      const ok = await copyText(ta ? ta.value : "");
+      if (ok) el.textContent = t("copied");
+      else { if (ta) { ta.focus(); ta.select(); } el.textContent = t("copyFail"); }
+      return;
+    }
     if (el.dataset.ex) { state.text = EXAMPLES[el.dataset.ex]; state.result = null; state.ocr = ""; render(); runCheck(); return; }
     if (el.id === "checkBtn") { runCheck(); return; }
-    if (el.id === "clearBtn") { state.text = ""; state.result = null; state.ocr = ""; state.card = null; render(); return; }
-    if (el.id === "pasteBtn") { try { state.text = await navigator.clipboard.readText(); render(); } catch { $("#msg").focus(); } return; }
-    if (el.id === "openReport") { state.reportOpen = !state.reportOpen; render(); return; }
+    if (el.id === "clearBtn") { checkGen++; state.text = ""; state.result = null; state.ocr = ""; state.card = null; state.cardBlob = null; render(); return; }
+    if (el.id === "pasteBtn") {
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          state.text = await navigator.clipboard.readText();
+          state.ocr = "";
+          render();
+          return;
+        }
+      } catch { /* permission blocked or unsupported */ }
+      state.ocr = t("pasteHint");
+      render();
+      const box = $("#msg");
+      if (box) box.focus();
+      return;
+    }
+    if (el.id === "openReport") { state.reportOpen = !state.reportOpen; if (state.reportOpen) state.reportKey = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()); render(); return; }
     if (el.id === "shareResult") {
       const txt = shareTextFor(state.result);
       if (navigator.share) { try { await navigator.share({ text: txt }); return; } catch {} }
@@ -298,8 +482,10 @@
     }
     if (el.dataset.copy != null) {
       const c = FAMILY_CARDS[Number(el.dataset.copy)];
-      try { await navigator.clipboard.writeText(c.text); } catch {}
-      el.textContent = "✅ " + t("copied"); setTimeout(render, 1500); return;
+      const ok = await copyText(c.text);
+      el.textContent = ok ? t("copied") : t("copyFail");
+      if (ok) setTimeout(render, 1500);
+      return;
     }
     if (el.id === "aiBtn") {
       el.disabled = true; el.textContent = t("explaining");
@@ -314,37 +500,137 @@
       const n = Detector.normalizeId(id);
       if (!n) { state.lookup = { msg: t("lookupBad"), reports: 0 }; render(); return; }
       const r = await Api.lookup(n.value);
-      state.lookup = !r ? { msg: t("lookupOffline"), reports: 0 } : { reports: r.reports, msg: (r.kind === "upi" ? "UPI " : "📞 ") + r.masked + " — " + (r.reports ? "🚩 " + t("reportedTimes").replace("{n}", r.reports) : t("notReported")) };
+      state.lookup = !r ? { msg: t("lookupOffline"), reports: 0 } : { reports: r.reports, msg: (r.kind === "upi" ? "UPI " : t("ch_call") + " ") + r.masked + " — " + (r.reports ? t("reportedTimes").replace("{n}", r.reports) : t("notReported")) };
       render(); const lv = $("#lookupId"); if (lv) lv.value = id; return;
     }
     if (e.target.id !== "reportForm") return;
     e.preventDefault();
     const f = new FormData(e.target);
-    const rep = { type: f.get("type"), city: String(f.get("city")).trim(), channel: f.get("channel"), score: state.result ? state.result.score : 0 };
+    const rep = { type: f.get("type"), city: String(f.get("city")).trim(), channel: f.get("channel"), score: state.result ? state.result.score : 0, clientReportId: state.reportKey || "" };
     if (f.get("countIds") && state.result && state.result.ids) rep.ids = state.result.ids.map((x) => x.value).slice(0, 5);
     localStorage.setItem("ss_city", rep.city);
     const r = await Api.report(rep);
     state.reportOpen = false; state.stats = null;
-    state.reportMsg = r.where === "cloud" ? t("thanks") : t("thanksOffline");
+    state.reportMsg = r.test ? t("testThanks") : r.where === "cloud" ? t("thanks") : t("thanksOffline");
     render();
   });
   document.addEventListener("input", (e) => { if (e.target.id === "msg") state.text = e.target.value; });
   document.addEventListener("change", async (e) => {
     if (e.target.id === "langSel") { lang = LANGS.includes(e.target.value) ? e.target.value : "en"; localStorage.setItem("ss_lang", lang); render(); return; }
     if (e.target.id === "ocrFile" && e.target.files && e.target.files[0]) {
-      state.ocr = "⏳ " + t("ocrLoading"); render();
-      try { const text = await Ocr.read(e.target.files[0], lang, (p) => { const s = $("#ocrStatus"); if (s) s.textContent = "⏳ " + t("ocrLoading") + " " + Math.round(p * 100) + "%"; });
+      const file = e.target.files[0];
+      e.target.value = "";
+      state.ocr = t("qrChecking"); render();
+      try {
+        const qr = await Qr.decodeFile(file);
+        if (qr && qr.trim()) {
+          state.text = qr.trim();
+          state.ocr = "QR";
+          state.result = null;
+          render();
+          runCheck();
+          return;
+        }
+      } catch { /* not a QR image — read it as a screenshot */ }
+      state.ocr = t("ocrLoading"); render();
+      try { const text = await Ocr.read(file, lang, (p) => { const s = $("#ocrStatus"); if (s) s.textContent = t("ocrLoading") + " " + Math.round(p * 100) + "%"; });
         if (!text.trim()) throw new Error("empty");
-        state.text = text.trim(); state.ocr = "✅ " + state.text.slice(0, 60) + (state.text.length > 60 ? "…" : ""); state.result = null; render(); runCheck();
-      } catch { state.ocr = "⚠️ " + t("ocrFail"); render(); }
+        state.text = text.trim(); state.ocr = state.text.slice(0, 80) + (state.text.length > 80 ? "…" : ""); state.result = null; render(); runCheck();
+      } catch { state.ocr = t("ocrFail"); render(); }
     }
   });
   // tap a highlight -> show its reason (tooltips don't work on touch screens)
   document.addEventListener("focusin", (e) => { const m = e.target.closest && e.target.closest("mark.hl"); const tip = $("#hlTip"); if (m && tip) { tip.textContent = m.dataset.tip; tip.hidden = false; } });
   document.addEventListener("keydown", (e) => { if (e.target.id === "msg" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) runCheck(); });
 
-  window.addEventListener("hashchange", () => { if (location.hash.includes("trends")) state.stats = null; render(); window.scrollTo(0, 0); });
+  async function openCamera() {
+    const md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia) return null;
+    try { return await md.getUserMedia({ video: { facingMode: "environment" }, audio: false }); }
+    catch {
+      try { return await md.getUserMedia({ video: true, audio: false }); }
+      catch { return null; }
+    }
+  }
+  async function startQr() {
+    stopQr();
+    const stream = await openCamera();
+    if (!stream) { state.ocr = t("qrDenied"); render(); return; }
+    state.qrStream = stream;
+    let detector = null;
+    if (typeof window.BarcodeDetector === "function") {
+      try { detector = new window.BarcodeDetector({ formats: ["qr_code"] }); }
+      catch { detector = null; }
+    }
+    if (!detector) {
+      try { await Qr.load(); }
+      catch { stopQr(); state.ocr = t("qrLoadFail"); render(); return; }
+    }
+    state.qrOn = true; state.ocr = ""; render();
+    const video = $("#qrVideo");
+    if (!video || !state.qrStream) { stopQr(); return; }
+    video.muted = true;
+    video.srcObject = state.qrStream;
+    const played = video.play();
+    if (played && typeof played.catch === "function") {
+      played.catch(() => {
+        if (state.qrOn && !(video.videoWidth > 0)) { stopQr(); state.ocr = t("qrDenied"); render(); }
+      });
+    }
+    let busy = false;
+    let nativeFails = 0;
+    const tick = async () => {
+      if (!state.qrOn) return;
+      if (!busy && video.readyState >= 2) {
+        busy = true;
+        try {
+          let value = "";
+          if (detector) {
+            try {
+              const codes = await detector.detect(video);
+              nativeFails = 0;
+              value = codes && codes[0] && codes[0].rawValue;
+            } catch {
+              nativeFails += 1;
+              if (nativeFails >= 3) {
+                detector = null;
+                try { await Qr.load(); } catch { stopQr(); state.ocr = t("qrLoadFail"); render(); return; }
+              }
+            }
+          }
+          if (!detector && state.qrOn) value = await Qr.decodeVideo(video);
+          if (value && state.qrOn) { stopQr(); state.text = String(value); state.ocr = ""; render(); runCheck(); return; }
+        } catch { /* keep scanning */ }
+        busy = false;
+      }
+      if (state.qrOn) state.qrTimer = requestAnimationFrame(tick);
+    };
+    state.qrTimer = requestAnimationFrame(tick);
+  }
+  window.addEventListener("hashchange", () => { stopQr(); if (location.hash.includes("trends")) state.stats = null; render(); window.scrollTo(0, 0); });
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    state.installEvent = e;
+    const bar = document.getElementById("installBar");
+    if (bar) bar.hidden = false;
+  });
+  document.addEventListener("click", async (e) => {
+    if (e.target && e.target.id === "installBtn" && state.installEvent) {
+      state.installEvent.prompt();
+      try { await state.installEvent.userChoice; } catch {}
+      state.installEvent = null;
+      const bar = document.getElementById("installBar");
+      if (bar) bar.hidden = true;
+    }
+  });
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+  const shared = (typeof shareTextFromSearch === "function") ? shareTextFromSearch(location.search) : "";
+  if (shared) {
+    state.text = shared;
+    history.replaceState({}, "", location.pathname + location.hash);
+  }
   Api.onStatus(render);
   render();
   Api.ping();
+  if (shared) runCheck();
 })();
