@@ -2,7 +2,7 @@
  * App shell for offline use. Navigation requests, including /?text=&url= from
  * Android share, fall back to the cached index.html so the page can read the query.
  */
-const CACHE = "scamshield-shell-v7";
+const CACHE = "scamshield-shell-v8";
 const SHARE_CACHE = "scamshield-share-tmp";
 const SHARED_IMAGE_KEY = "/__shared_image__";
 const SHELL = [
@@ -24,6 +24,7 @@ const SHELL = [
   "/facts.js",
   "/detector.js",
   "/sample-reports.js",
+  "/india-map.js",
   "/stats.js",
   "/idintel.js",
   "/api.js",

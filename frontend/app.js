@@ -417,19 +417,38 @@
   }
 
   /* ---------- Trends / scam map ---------- */
-  const INDIA = [[68.2,23.7],[70.1,22.3],[70.0,20.9],[72.8,19.0],[73.4,16.0],[74.8,12.9],[76.3,9.5],[77.5,8.1],[78.2,8.9],[79.8,10.3],[80.3,13.1],[80.1,15.5],[82.3,16.6],[84.8,19.3],[86.9,20.8],[87.9,21.7],[88.9,21.6],[88.7,24.3],[88.1,24.9],[88.4,25.6],[89.8,25.9],[92.4,25.1],[91.7,24.0],[92.3,23.0],[92.6,21.9],[93.3,23.9],[94.2,23.9],[94.6,25.6],[95.2,26.6],[97.2,27.8],[96.6,28.8],[95.4,29.1],[94.2,29.3],[92.5,27.9],[91.6,27.8],[89.8,26.7],[88.8,27.4],[88.2,28.1],[88.0,26.5],[86.0,26.6],[84.0,27.4],[81.0,28.9],[80.1,28.8],[79.0,30.5],[78.8,31.2],[78.4,32.6],[79.5,33.0],[78.0,35.5],[77.0,35.6],[75.0,36.9],[74.5,37.0],[73.7,34.4],[74.4,32.8],[74.6,31.0],[73.9,29.9],[72.0,28.1],[70.3,27.9],[69.5,26.6],[70.0,25.4],[68.8,24.3]];
-  const P = (lon, lat) => [((lon - 67.5) * 10).toFixed(1), ((37.8 - lat) * 10).toFixed(1)];
+  // Label placement per city: [text-anchor, side, vertical] so neighbouring cities never collide.
+  // side: -1 left / 0 centred / 1 right of the pin; vertical: "a" above, "m" level, "b" below.
+  const CITY_LABEL = {
+    Delhi: ["middle", 0, "a"], Jaipur: ["end", -1, "m"], Lucknow: ["start", 1, "m"], Patna: ["start", 1, "m"],
+    Ahmedabad: ["start", -1, "a"], Indore: ["middle", 0, "b"], Kolkata: ["start", 1, "m"], Bhubaneswar: ["start", 1, "m"],
+    Mumbai: ["end", -1, "m"], Pune: ["middle", 0, "b"], Hyderabad: ["start", 1, "m"], Bengaluru: ["end", -1, "m"],
+    Chennai: ["start", 1, "m"], Kochi: ["end", -1, "m"], Guwahati: ["start", 1, "m"],
+  };
 
   function mapSvg(cities) {
+    const M = window.IndiaMap;
+    if (!M) return "";
     const max = Math.max(1, ...cities.map((c) => c.count));
-    const poly = INDIA.map(([a, b]) => P(a, b).join(",")).join(" ");
-    const bubbles = cities.filter((c) => CITY_COORDS[c.city]).map((c) => {
-      const [x, y] = P(CITY_COORDS[c.city].lon, CITY_COORDS[c.city].lat);
-      const r = 5 + 13 * Math.sqrt(c.count / max);
-      return `<g class="city"><circle cx="${x}" cy="${y}" r="${r.toFixed(1)}" class="${c.real ? "b-real" : "b-sample"}"><title>${esc(c.city)}: ${c.count}</title></circle>
-        ${c.count >= 3 || c.real ? `<text x="${x}" y="${(y - r - 2).toFixed(1)}" text-anchor="middle">${esc(c.city)} ${c.count}</text>` : ""}</g>`;
-    }).join("");
-    return `<svg viewBox="0 0 310 310" class="map" role="img" aria-label="Scam reports by city"><polygon points="${poly}" class="india"/>${bubbles}</svg>`;
+    const land = M.STATES.map(([, d]) => '<path d="' + d + '"/>').join("");
+    const pins = cities.filter((c) => CITY_COORDS[c.city]).slice()
+      .sort((p, q) => (p.real ? 1 : 0) - (q.real ? 1 : 0) || q.count - p.count) // big & sample first, real hotspots on top
+      .map((c) => {
+        const [x, y] = M.project(CITY_COORDS[c.city].lon, CITY_COORDS[c.city].lat).map((v) => +v.toFixed(1));
+        const r = 6 + 17 * Math.sqrt(c.count / max);
+        const tip = c.city + ": " + c.count + " " + t("reportsTotal") + (c.real ? " (" + c.real + " " + t("realReports") + ")" : "") + (c.topType ? " · " + t("mapTop") + ": " + t("t_" + c.topType) : "");
+        const [anchor, side, v] = CITY_LABEL[c.city] || ["middle", 0, "a"];
+        const lx = (x + side * (r + 4) + (anchor === "start" && side < 0 ? -18 : 0)).toFixed(1);
+        const ly = (v === "a" ? y - r - 6 : v === "b" ? y + r + 15 : y + 5).toFixed(1);
+        const label = c.count >= 3 || c.real ? '<text class="pin-label" x="' + lx + '" y="' + ly + '" text-anchor="' + anchor + '">' + esc(c.city) + " " + c.count + "</text>" : "";
+        return '<g class="pin ' + (c.real ? "pin-real" : "pin-sample") + '"><title>' + esc(tip) + "</title>" +
+          (c.real ? '<circle class="halo" cx="' + x + '" cy="' + y + '" r="' + (r + 7).toFixed(1) + '"/>' : "") +
+          '<circle class="dot" cx="' + x + '" cy="' + y + '" r="' + r.toFixed(1) + '"/><circle class="core" cx="' + x + '" cy="' + y + '" r="2.6"/>' + label + "</g>";
+      }).join("");
+    return '<div class="map-wrap"><svg viewBox="-46 0 ' + (M.W + 46) + " " + M.H + '" class="map" role="img" aria-label="' + esc(t("mapAria")) + '">' +
+      '<defs><g id="ssIndia">' + land + '</g></defs>' +
+      '<g class="land"><use href="#ssIndia" class="land-outline"/><use href="#ssIndia" class="land-fill"/></g>' + pins + "</svg></div>" +
+      '<ul class="map-legend" aria-label="legend"><li><i class="lg lg-real"></i>' + esc(t("mapReal")) + '</li><li><i class="lg lg-sample"></i>' + esc(t("mapSample")) + '</li><li><i class="lg lg-size"></i>' + esc(t("mapSize")) + "</li></ul>";
   }
 
   function viewTrends() {
@@ -443,7 +462,7 @@
       <p class="muted">${esc(t("trendsSub"))}</p>
       <p class="sample-note">${esc(t("sampleNote"))} ${esc(t("liveNote"))}</p>
       <div class="kpis"><div><b>${s.total}</b><span>${esc(t("reportsTotal"))}</span></div><div class="k-real"><b>${s.real}</b><span>${esc(t("realReports"))}</span></div><div class="k-sample"><b>${s.sample}</b><span>${esc(t("sampleReports"))}</span></div></div>
-      <div class="card">${mapSvg(s.byCity)}</div>
+      <div class="card map-card">${mapSvg(s.byCity)}</div>
       <div class="card"><h2>${esc(t("topScams"))}</h2>
         ${s.byType.map((x) => `<div class="hbar"><span>${esc(t("t_" + x.type))}</span><div><i style="width:${(x.count / maxT) * 100}%"></i></div><b>${x.count}</b></div>`).join("")}
       </div>

@@ -41,7 +41,7 @@ test("manifest is a valid installable India app with share target", () => {
 
 test("service worker precaches the shell and serves shared links offline", () => {
   const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  for (const file of ["/", "/index.html", "/styles.css", "/bundle.js", "/qr.js", "/jsqr.min.js", "/manifest.json", "/favicon.svg", "/icon-192.png", "/icon-512.png"]) {
+  for (const file of ["/", "/index.html", "/styles.css", "/bundle.js", "/qr.js", "/jsqr.min.js", "/manifest.json", "/favicon.svg", "/icon-192.png", "/icon-512.png", "/india-map.js"]) {
     assert.ok(sw.includes('"' + file + '"'), file);
   }
   assert.match(sw, /request\.mode === "navigate"/);
@@ -87,7 +87,7 @@ test("share target text, title and url are combined without repeating the link",
 
 test("service worker takes shared screenshots and text via POST /share-target", () => {
   const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(sw, /scamshield-shell-v7/);
+  assert.match(sw, /scamshield-shell-v8/);
   assert.match(sw, /request\.method === "POST" && path === "\/share-target"/);
   assert.match(sw, /await request\.formData\(\)/);
   assert.match(sw, /formData\.get\("screenshot"\)/);

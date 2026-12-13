@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Build frontend/india-map.js from an India state GeoJSON (full J&K + Ladakh as depicted by India).
+Usage: python3 scripts/build-india-map.py <INDIA_STATES.geojson> <out india-map.js>
+Projection: equirectangular with cos(22deg) longitude scaling, 20 units per degree of latitude."""
+import json, math, sys
+
+SRC, OUT = sys.argv[1], sys.argv[2]
+LON0, LAT0, S = 67.8, 37.4, 20.0
+K = math.cos(math.radians(22.0))
+W, H = 560, 626
+def proj(lon, lat): return ((lon - LON0) * K * S, (LAT0 - lat) * S)
+
+def area(ring):
+    a = 0
+    for i in range(len(ring)):
+        x1, y1 = ring[i]; x2, y2 = ring[(i + 1) % len(ring)]
+        a += x1 * y2 - x2 * y1
+    return a / 2
+
+def dp(pts, eps):
+    if len(pts) < 3: return pts
+    keep = [False] * len(pts); keep[0] = keep[-1] = True
+    stack = [(0, len(pts) - 1)]
+    while stack:
+        a, b = stack.pop()
+        (x1, y1), (x2, y2) = pts[a], pts[b]
+        dx, dy = x2 - x1, y2 - y1; d = math.hypot(dx, dy) or 1e-9
+        best, bi = -1, -1
+        for i in range(a + 1, b):
+            dist = abs(dy * pts[i][0] - dx * pts[i][1] + x2 * y1 - y2 * x1) / d
+            if dist > best: best, bi = dist, i
+        if best > eps: keep[bi] = True; stack += [(a, bi), (bi, b)]
+    return [p for p, k in zip(pts, keep) if k]
+
+def pip(pt, ring):
+    x, y = pt; inside = False
+    for i in range(len(ring)):
+        x1, y1 = ring[i]; x2, y2 = ring[i - 1]
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1: inside = not inside
+    return inside
+
+def title(n):
+    n = n.title().replace(" & ", " & ")
+    return n.replace("Andaman & Nicobar", "Andaman & Nicobar Islands").replace("Daman & Diu", "Daman & Diu").replace("Jammu & Kashmir", "Jammu & Kashmir")
+
+data = json.load(open(SRC))
+EPS = float(sys.argv[3]) if len(sys.argv) > 3 else 0.6   # SVG units (~0.03 deg)
+MIN_MAIN = 0.8      # sq units: drop slivers on the mainland
+MIN_ISL = 0.35      # keep small islands of A&N / Lakshadweep
+states = []
+total_pts = 0
+for ft in data["features"]:
+    name = title(ft["properties"].get("STATE") or ft["properties"].get("ST_NM") or [v for v in ft["properties"].values() if isinstance(v, str)][0])
+    g = ft["geometry"]
+    polys = g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
+    isl = name.startswith(("Andaman", "Lakshadweep"))
+    d = ""; blobs = []
+    for poly in polys:
+        ring = [proj(*p[:2]) for p in poly[0]]
+        if abs(area(ring)) < (MIN_ISL if isl else MIN_MAIN):
+            if isl and abs(area(ring)) > 0.004:   # tiny island: keep it visible as a small diamond marker
+                cx = round(sum(q[0] for q in ring) / len(ring)); cy = round(sum(q[1] for q in ring) / len(ring))
+                if all(abs(cx - ox) + abs(cy - oy) > 5 for ox, oy in blobs):
+                    blobs.append((cx, cy)); d += 'M%d %dl2 -2 2 2 -2 2z' % (cx - 2, cy)
+            continue
+        e = EPS if not isl else EPS * 0.6
+        m = max(range(len(ring)), key=lambda i: math.hypot(ring[i][0]-ring[0][0], ring[i][1]-ring[0][1]))
+        ring = dp(ring[:m+1], e)[:-1] + dp(ring[m:], e)
+        if ring[0] == ring[-1]: ring = ring[:-1]
+        if len(ring) < 3: continue
+        pts = [(round(x), round(y)) for x, y in ring]
+        ded = [pts[0]] + [p for i, p in enumerate(pts[1:], 1) if p != pts[i - 1]]
+        if len(ded) < 3: continue
+        total_pts += len(ded)
+        d += "M%d %d" % ded[0] + "l" + " ".join("%d %d" % (ded[i][0] - ded[i-1][0], ded[i][1] - ded[i-1][1]) for i in range(1, len(ded))) + "z"
+    states.append((name, d))
+
+# ---- verify city placement against the ORIGINAL (un-simplified) polygons ----
+CITIES = {"Bengaluru":("Karnataka",12.97,77.59),"Hyderabad":("Telangana",17.39,78.49),"Delhi":("Delhi",28.61,77.21),"Mumbai":("Maharashtra",19.08,72.88),"Pune":("Maharashtra",18.52,73.86),"Chennai":("Tamil Nadu",13.08,80.27),"Kolkata":("West Bengal",22.57,88.36),"Jaipur":("Rajasthan",26.91,75.79),"Lucknow":("Uttar Pradesh",26.85,80.95),"Patna":("Bihar",25.59,85.14),"Ahmedabad":("Gujarat",23.02,72.57),"Kochi":("Kerala",9.93,76.27),"Indore":("Madhya Pradesh",22.72,75.86),"Bhubaneswar":("Odisha",20.3,85.82),"Guwahati":("Assam",26.14,91.74)}
+bystate = {}
+for ft in data["features"]:
+    nm = title(ft["properties"].get("STATE") or [v for v in ft["properties"].values() if isinstance(v, str)][0])
+    g = ft["geometry"]; bystate[nm] = g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
+ok_all = True
+for c, (st, lat, lon) in CITIES.items():
+    inside = any(pip((lon, lat), poly[0]) for poly in bystate[st])
+    # distance to nearest vertex if outside (coast tolerance)
+    near = min(math.hypot((lon - p[0]) * K, lat - p[1]) for poly in bystate[st] for p in poly[0])
+    x, y = proj(lon, lat)
+    print("%-12s %-14s svg=(%.1f,%.1f) inside_state_polygon=%s nearest_border_vertex=%.2f deg" % (c, st, x, y, inside, near))
+    ok_all &= inside or near < 0.15
+print("ALL_CITIES_OK" if ok_all else "CITY_CHECK_FAILED")
+
+js = "/* GENERATED by scripts/build-india-map.py - do not edit by hand.\n * India state outlines (incl. full Jammu & Kashmir + Ladakh, Andaman & Nicobar, Lakshadweep), simplified.\n * Projection: x=(lon-%s)*cos(22deg)*%d, y=(%s-lat)*%d  (equirectangular, aspect-corrected). */\n" % (LON0, S, LAT0, S)
+js += "(function (root) {\n  \"use strict\";\n  const W = %d, H = %d, LON0 = %s, LAT0 = %s, S = %d, K = %.6f;\n" % (W, H, LON0, LAT0, S, K)
+js += "  const STATES = " + json.dumps([[n, d] for n, d in states if d], ensure_ascii=False, separators=(",", ":")) + ";\n"
+js += "  const project = (lon, lat) => [(lon - LON0) * K * S, (LAT0 - lat) * S];\n  root.IndiaMap = { W, H, STATES, project };\n  if (typeof module !== \"undefined\" && module.exports) module.exports = root.IndiaMap;\n})(typeof window !== \"undefined\" ? window : globalThis);\n"
+open(OUT, "w").write(js)
+print("states", len(states), "points", total_pts, "bytes", len(js.encode()))

@@ -124,11 +124,28 @@ select,input{font:inherit;font-size:16px;padding:10px;border:1px solid var(--lin
 .k-real b{color:var(--red)}.k-sample b{color:var(--muted)}
 .card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:12px 0}
 .card h2,.card h3{margin:0 0 10px;font-size:17px}
+.map-card{padding:10px}
+.map-wrap{background:radial-gradient(ellipse at 50% 40%,#F3F8FB 0%,#E4EEF4 100%);border:1px solid #D5E2EB;border-radius:10px;padding:4px;max-width:560px;margin:0 auto}
 .map{width:100%;height:auto;display:block}
-.map .india{fill:#F7F6F2;stroke:#0F3D3E;stroke-width:1.2}
-.map .b-sample{fill:rgba(87,83,78,.35);stroke:#57534E}
-.map .b-real{fill:rgba(185,28,28,.72);stroke:#7F1D1D}
-.map text{font-size:9px;fill:#141413;font-weight:650}
+.map .land{filter:drop-shadow(0 3px 5px rgba(15,61,62,.28))}
+.map .land-outline{fill:#0F3D3E;stroke:#0F3D3E;stroke-width:3.4;stroke-linejoin:round}
+.map .land-fill{fill:#FBF3E4;stroke:#fff;stroke-width:1.1;stroke-linejoin:round}
+.map .pin .dot{stroke-width:2;paint-order:stroke}
+.map .pin-sample .dot{fill:rgba(71,85,105,.42);stroke:#475569}
+.map .pin-real .dot{fill:rgba(239,68,68,.78);stroke:#B91C1C}
+.map .pin-real .halo{fill:rgba(239,68,68,.16);stroke:rgba(239,68,68,.45);stroke-width:1.5}
+.map .pin .core{fill:#fff}
+.map .pin:hover .dot{stroke-width:3.5}
+.map .pin-label{font-size:17px;font-weight:700;fill:#141413;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+.map-legend{list-style:none;display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;margin:10px 0 2px;padding:0;font-size:12.5px;color:var(--muted)}
+.map-legend li{display:flex;align-items:center;gap:6px}
+.lg{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none}
+.lg-real{background:rgba(239,68,68,.78);border:2px solid #B91C1C;box-shadow:0 0 0 3px rgba(239,68,68,.18)}
+.lg-sample{background:rgba(71,85,105,.42);border:2px solid #475569}
+.lg-size{width:16px;height:16px;border:2px dashed #94A3B8;background:transparent}
+body.simple .map-legend{font-size:16px}body.simple .map .pin-label{font-size:20px}
+@media (prefers-reduced-motion:no-preference){.map .pin-real .halo{animation:ssHalo 2.6s ease-out infinite;transform-box:fill-box;transform-origin:center}}
+@keyframes ssHalo{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.18);opacity:.15}}
 .hbar{display:grid;grid-template-columns:120px 1fr 32px;gap:8px;align-items:center;font-size:13px;margin:6px 0}
 .hbar div{background:#E7E5E4;border-radius:2px;height:8px;overflow:hidden}.hbar i{display:block;height:100%;background:var(--brand)}
 .hbar b{text-align:right}

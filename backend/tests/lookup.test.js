@@ -143,13 +143,14 @@ test("/analyze enriches idReports with verdicts for numbers / UPI IDs inside the
   const reported = (await call("POST", "/analyze", { text: "Electricity cut tonight, call 8123456789" })).body;
   assert.equal(reported.idReports[0].verdictLevel, "red"); assert.match(reported.idReports[0].headline, /Reported 4 times/);
 });
-test("frontend ships the shared idintel.js (offline) and the sw cache v7", () => {
+test("frontend ships the shared idintel.js (offline) and the sw cache v8", () => {
   const root = path.join(__dirname, "../..");
   const html = fs.readFileSync(path.join(root, "frontend/index.html"), "utf8");
   assert.match(html, /<script src="idintel.js"><\/script>/);
+  assert.match(html, /<script src="india-map.js"><\/script>/);
   assert.equal(fs.readFileSync(path.join(root, "frontend/idintel.js"), "utf8"), fs.readFileSync(path.join(root, "backend/src/idintel.js"), "utf8"));
   const sw = fs.readFileSync(path.join(root, "frontend/sw.js"), "utf8");
-  assert.match(sw, /scamshield-shell-v7/); assert.match(sw, /"\/idintel.js"/);
+  assert.match(sw, /scamshield-shell-v8/); assert.match(sw, /"\/idintel.js"/); assert.match(sw, /"\/india-map.js"/);
   const app = fs.readFileSync(path.join(root, "frontend/app.js"), "utf8");
   for (const s of ["sancharsaathi.gov.in/sfc/", "cybercrime.gov.in", "lkPaste", "data-claim", "lkDisputeBtn"]) assert.ok(app.includes(s), s);
 });
