@@ -5,8 +5,11 @@
 Built for **Techfest IIT Bombay × AWS — Campus to Cloud (Round 1)** by Team SisOps.
 
 ## Live links
-- **App (HTTPS):** https://xdcqn1cta0.execute-api.ap-south-1.amazonaws.com/
+- **App (HTTPS, v4):** https://5q8f69mp69.execute-api.ap-south-1.amazonaws.com/
+- **Code (v4):** https://github.com/nikithabharath11-collab/scamshield/tree/cursor/scamshield-v4-dea4
 - **Demo video (2:50):** https://drive.google.com/file/d/1kMb-RXf3IlDOzoTEb53AA-IGCTHp_2rv/view?usp=sharing
+
+v4 Lookup and TRAI/UPI intelligence classifies a phone number or UPI ID even with zero community reports: TRAI 1600 (official bank and government), TRAI 140 (promotional), foreign numbers, and known versus unknown UPI handles. **87/87** automated tests pass.
 
 
 ## The problem
@@ -73,7 +76,7 @@ screenshots-docs/  screenshots of key screens
 
 ## Run locally (no AWS needed)
 ```bash
-npm test                      # 40 tests: detector, Lambda handler, upgrades
+npm test                      # 87/87 automated tests: detector, Lambda handler, Lookup and TRAI/UPI intelligence
 python scripts/e2e_upgrades.py http://localhost:5173   # 8 UI checks (Playwright)
 npm run dev                   # http://localhost:5173  (real Lambda handler behind /api, file storage)
 OFFLINE=1 node scripts/dev-server.js 5174   # demo offline mode: API returns 503, app keeps working

@@ -40,7 +40,7 @@
   const CITIES = ["Bengaluru", "Hyderabad", "Delhi", "Mumbai", "Pune", "Chennai", "Kolkata", "Jaipur", "Lucknow", "Patna", "Ahmedabad", "Kochi", "Indore", "Bhubaneswar", "Guwahati"];
   const CHANNELS = ["sms", "whatsapp", "call", "link", "email", "other"];
 
-  const state = { text: "", analyzed: "", result: null, busy: false, reportOpen: false, reportMsg: "", reportKey: "", stats: null, ai: "", lookup: null, ocr: "", card: null, cardBlob: null, qrOn: false, qrStream: null, qrTimer: 0 };
+  const state = { text: "", analyzed: "", result: null, busy: false, reportOpen: false, reportMsg: "", reportKey: "", stats: null, ai: "", lookup: null, lkInput: "", claimedAs: "", lkBusy: false, ocr: "", card: null, cardBlob: null, qrOn: false, qrStream: null, qrTimer: 0 };
   let checkGen = 0;
   const testOn = () => localStorage.getItem("ss_test") === "1";
 
@@ -205,6 +205,109 @@
     if (state.qrStream) { state.qrStream.getTracks().forEach((tr) => tr.stop()); state.qrStream = null; }
   }
 
+  /* ---------- Number / UPI / SMS-sender intelligence (Lookup + message IDs) ---------- */
+  const LK = {
+    en: { claimQ: "Who did they say they were?", c_bank: "Bank / RBI", c_govt: "Govt / Police", c_delivery: "Delivery / Telecom", c_other: "Someone else",
+      reportQ: "Did this {noun} try to scam you? Report it", pickType: "Pick what they tried — one tap sends the report:", dispute: "This is my number, I'm not a scammer", disputeUpi: "This is my UPI ID, I'm not a scammer",
+      disputeSub: "Tell us briefly why (optional). We never ask for your name or documents.", disputeSend: "Send dispute", alsoCheck: "Also check on official portals:",
+      inMsg: "Numbers & UPI IDs in this message", reportedThanks: "Thank you — report saved. Reports from 3 or more different people mark a number as 'Known scam'.",
+      reportedOffline: "Saved on this phone — it will be sent when you're back online.", reportedTest: "Test mode: report not stored.", warnSigns: "Warning signs",
+      cloudChecked: "Checked with ScamShield Cloud · reports + on-device checks", deviceChecked: "Offline: on-device checks + sample data (community reports need internet)",
+      n_phone: "number", n_upi: "UPI ID", n_sms: "sender", b_phone: "Phone number", b_foreign: "Foreign number", b_upi: "UPI ID", b_upi_link: "UPI QR link", b_sms: "SMS sender", pasteFail: "Paste blocked — long-press the box and choose Paste." },
+    hi: { claimQ: "उन्होंने खुद को कौन बताया?", c_bank: "बैंक / RBI", c_govt: "सरकार / पुलिस", c_delivery: "डिलीवरी / टेलीकॉम", c_other: "कोई और",
+      reportQ: "क्या इस {noun} ने आपको ठगने की कोशिश की? रिपोर्ट करें", pickType: "क्या कोशिश की — एक टैप में रिपोर्ट:", dispute: "यह मेरा नंबर है, मैं ठग नहीं हूँ",
+      disputeSub: "संक्षेप में कारण बताएं (वैकल्पिक)। हम नाम या दस्तावेज़ नहीं माँगते।", disputeSend: "आपत्ति भेजें", alsoCheck: "सरकारी पोर्टल पर भी जाँचें:",
+      inMsg: "इस मैसेज के नंबर और UPI ID", warnSigns: "चेतावनी संकेत", n_phone: "नंबर", n_upi: "UPI ID", n_sms: "सेंडर" },
+  };
+  const lk = (k) => (LK[lang] && LK[lang][k]) || LK.en[k] || k;
+  const LV_ICON = { red: ICON.alert, amber: ICON.alert, grey: ICON.help };
+  const BADGE_ICON = {
+    phone: ICON.phone,
+    upi: '<rect x="3.5" y="6" width="17" height="12" rx="1.8"/><path d="M3.5 10h17M7 14.5h4"/>',
+    upi_link: '<path d="M10 14a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-1 1"/><path d="M14 10a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l1-1"/>',
+    sms: '<path d="M4 5.5h16v10H9l-4 3.5v-3.5H4z"/><path d="M8 9.5h8M8 12h5"/>',
+  };
+  function badgeHtml(value) {
+    const n = window.IdIntel && IdIntel.normalize(value);
+    if (!n) return "";
+    const b = IdIntel.badgeOf(n);
+    const label = n.sub === "foreign" ? lk("b_foreign") : lk("b_" + b);
+    return `<span class="lk-badge lk-b-${b}">${ico(BADGE_ICON[b] || ICON.search)}<span>${esc(label)}</span></span>`;
+  }
+  const isMobile = (value) => { const n = window.IdIntel && IdIntel.normalize(value); return !!(n && n.sub === "mobile"); };
+  function claimRow() {
+    return `<div class="lk-claim" id="lkClaim" ${isMobile(state.lkInput) ? "" : "hidden"}><span class="lk-claim-q">${esc(lk("claimQ"))}</span>
+      <div class="lk-pills">${["bank", "govt", "delivery", "other"].map((c) => `<button type="button" class="lk-pill ${state.claimedAs === c ? "on" : ""}" data-claim="${c}" aria-pressed="${state.claimedAs === c}">${esc(lk("c_" + c))}</button>`).join("")}</div></div>`;
+  }
+  const ALSO = `<p class="lk-also"><span>${"{also}"}</span> <a href="https://sancharsaathi.gov.in/sfc/" target="_blank" rel="noopener noreferrer">Chakshu · Sanchar Saathi</a> <a href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer">National Cyber Crime Portal</a></p>`;
+  function lookupResult(L) {
+    if (!L) return "";
+    if (!L.data) return `<p class="lookup-res" id="lookupRes">${esc(L.msg)}</p>`;
+    const d = L.data, lv = d.verdictLevel || (d.reports ? "amber" : "grey");
+    const zeroAmber = lv === "amber" && !d.reports;
+    const reasons = (d.reasons || []).slice(zeroAmber ? 1 : 0);
+    const noun = lk("n_" + d.kind);
+    const upiLine = (d.advice || []).find((a) => /check the name your UPI app shows/i.test(a));
+    const otherAdvice = (d.advice || []).filter((a) => a !== upiLine);
+    return `<div class="lk-res lv-${lv}" id="lookupRes" aria-live="polite">
+      <div class="lk-head"><span class="lk-ico">${ico(LV_ICON[lv])}</span><div><h3>${esc(d.title || lk("warnSigns"))}</h3><p class="lk-id">${esc(d.label || noun)} · <b>${esc(d.masked)}</b>${d.sample ? ' <em class="tag-sample">sample</em>' : ""}</p></div></div>
+      <p class="lk-headline">${esc(d.headline || "")}</p>
+      ${reasons.length ? `<ul class="lk-reasons">${reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}
+      ${(d.info || []).length ? `<ul class="lk-info">${d.info.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}
+      ${upiLine ? `<p class="lk-upi">${ico(ICON.eye)}<span>${esc(upiLine)}</span></p>` : ""}
+      ${otherAdvice.map((a) => `<p class="lk-adv">${esc(a)}</p>`).join("")}
+      ${(d.notes || []).map((x) => `<p class="lk-note">${esc(x)}</p>`).join("")}
+      <p class="lk-where">${esc(d.where === "device" ? lk("deviceChecked") : lk("cloudChecked"))}</p>
+      ${d.sub === "helpline" ? "" : `<div class="lk-actions">
+        <button type="button" class="btn btn-danger sm" id="lkReportBtn" aria-expanded="${!!L.reportOpen}">${ico(ICON.flag)} ${esc(lk("reportQ").replace("{noun}", noun))}</button>
+        ${d.kind !== "sms" ? `<button type="button" class="lk-link" id="lkDisputeBtn" aria-expanded="${!!L.disputeOpen}">${esc(lk(d.kind === "upi" ? "disputeUpi" : "dispute"))}</button>` : ""}
+      </div>`}
+      ${L.reportOpen ? `<div class="lk-report"><p class="small">${esc(lk("pickType"))}</p><div class="lk-pills">${IdIntel.REPORT_TYPES.map(([k, label]) => `<button type="button" class="lk-pill lk-rtype" data-rtype="${k}">${esc(label)}</button>`).join("")}</div></div>` : ""}
+      ${L.reportMsg ? `<p class="lk-msg ${L.reportErr ? "err" : ""}" id="lkReportMsg">${esc(L.reportMsg)}</p>` : ""}
+      ${L.disputeOpen ? `<form class="lk-dispute" id="disputeForm"><p class="small">${esc(lk("disputeSub"))}</p><textarea name="note" rows="2" maxlength="300" aria-label="${esc(lk("dispute"))}"></textarea><button class="btn btn-ghost sm" type="submit">${esc(lk("disputeSend"))}</button></form>` : ""}
+      ${L.disputeMsg ? `<p class="lk-msg ${L.disputeErr ? "err" : ""}" id="lkDisputeMsg">${esc(L.disputeMsg)}</p>` : ""}
+      ${ALSO.replace("{also}", esc(lk("alsoCheck")))}
+    </div>`;
+  }
+  function lookupCard() {
+    return `<section class="card lookup" id="lookupCard"><h2>${ico(ICON.search)} ${esc(t("lookupTitle"))}</h2><p class="muted small">${esc(t("lookupSub"))}</p>
+      <form id="lookupForm" class="lookup-row">
+        <div class="lk-field"><input id="lookupId" name="q" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(t("lookupPh"))}" maxlength="300" value="${esc(state.lkInput)}" aria-describedby="lkBadge"/>
+          <button type="button" class="lk-paste" id="lkPaste" aria-label="${esc(t("paste"))}">${ico(ICON.paste)}<span>${esc(t("paste"))}</span></button></div>
+        <button class="btn btn-primary sm" type="submit" ${state.lkBusy ? "disabled" : ""}>${esc(t("lookupBtn"))}</button></form>
+      <div class="lk-badge-row" id="lkBadge" aria-live="polite">${badgeHtml(state.lkInput)}</div>
+      ${claimRow()}
+      ${lookupResult(state.lookup)}</section>`;
+  }
+  function msgIdsBlock(r) {
+    const list = r.idReports || [];
+    if (!list.length) return "";
+    return `<h3>${esc(lk("inMsg"))}</h3><ul class="ids">${list.map((x) => {
+      const lv = x.verdictLevel || (x.reports ? "red" : "grey");
+      const noun = x.label || (x.kind === "upi" ? "UPI" : t("ch_call"));
+      let line;
+      if (!x.verdictLevel) line = x.reports ? t("reportedTimes").replace("{n}", x.reports) : t("notReported");
+      else if (x.reports > 0) line = (lv === "red" ? "This " + lk("n_" + x.kind) + " in the message — " : "") + x.headline;
+      else if (lv === "amber") line = (x.reasons || []).join(" · ");
+      else line = x.headline + ((x.info || [])[0] ? " " + x.info[0] : "");
+      const upi = (x.advice || []).find((a) => /UPI app shows/i.test(a));
+      return `<li class="id-${lv}"><div class="id-top"><span class="lv-pill lv-${lv}">${esc(x.title || (x.reports ? "Reported" : "No reports yet"))}</span><b>${esc(noun)} ${esc(x.masked)}</b>${x.sample ? ' <em class="tag-sample">sample</em>' : ""}</div><span>${esc(line)}</span>${upi ? `<small class="id-upi">${esc(upi)}</small>` : ""}</li>`;
+    }).join("")}</ul>`;
+  }
+  async function runLookup() {
+    const id = String(state.lkInput || "").trim();
+    if (!id) { const el = $("#lookupId"); if (el) el.focus(); return; }
+    const n = IdIntel.normalize(id);
+    if (!n) { state.lookup = { msg: t("lookupBad") }; render(); return; }
+    state.lkBusy = true;
+    const claimed = n.sub === "mobile" ? state.claimedAs : "";
+    const d = await Api.lookup(id, claimed);
+    state.lkBusy = false;
+    state.lookup = d ? { data: d, input: id } : { msg: t("lookupBad") };
+    render();
+    const res = $("#lookupRes"); if (res && res.scrollIntoView) res.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
   /* ---------- Check screen ---------- */
   function verdictCard(r) {
     const v = r.verdict;
@@ -224,7 +327,7 @@
       ${anatomyBlock(r)}
       ${upiBlock(r)}
       ${r.verdict !== "safe" && state.analyzed && r.signals.some((s) => s.span) ? `<h3>${esc(t("hlTitle"))}</h3><div class="hl-msg" id="hlMsg">${highlighted(state.analyzed, r.signals)}</div><p class="hl-tip" id="hlTip" hidden></p>` : ""}
-      ${r.idReports && r.idReports.length ? `<h3>${esc(t("idsTitle"))}</h3><ul class="ids">${r.idReports.map((x) => `<li class="${x.reports ? "id-hot" : ""}"><b>${x.kind === "upi" ? "UPI" : esc(t("ch_call"))} ${esc(x.masked)}</b><span>${x.reports ? esc(t("reportedTimes").replace("{n}", x.reports)) : esc(t("notReported"))}</span></li>`).join("")}</ul>` : ""}
+      ${msgIdsBlock(r)}
       <h3>${esc(t("whatNow"))}</h3>
       <ol class="advice">${r.advice.map((a) => `<li>${esc(pick(a))}</li>`).join("")}</ol>
       <div class="actions">
@@ -268,11 +371,27 @@
     </form>`;
   }
 
+  function featureStrip() {
+    const ic = {
+      offline: '<path d="M12 3v9"/><path d="M7.2 6.2a7 7 0 1 0 9.6 0"/>',
+      share: '<circle cx="6" cy="12" r="2"/><circle cx="17" cy="7" r="2"/><circle cx="17" cy="17" r="2"/><path d="m8 11.2 7-3.2M8 12.8l7 3.2"/>',
+      lang: '<path d="M4 5h9M8.5 3v2c0 3.5-1.8 6-4.5 7.2"/><path d="M6.5 8.5c1.2 2 3 3.3 5.5 4"/><path d="m12.5 20 3.5-8 3.5 8"/><path d="M13.8 17.2h4.4"/>',
+    };
+    const pill = (k, label) => '<li class="feat-pill"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ic[k] + '</svg><span>' + label + '</span></li>';
+    return '<ul class="feat-strip" aria-label="Key features">' + pill("offline", "Works Offline") + pill("share", "Share from WhatsApp") + pill("lang", "4 Languages \u00b7 1930 Help") + '</ul>';
+  }
+
   function viewCheck() {
     return `
     <section class="hero">
-      <h1>${esc(t("heroTitle"))}</h1>
-      <p class="lead">${esc(t("heroSub"))}</p>
+      <div class="hero-head">
+        <div class="hero-copy">
+          <h1>${esc(t("heroTitle"))}</h1>
+          <p class="lead">${esc(t("heroSub"))}</p>
+        </div>
+        <img class="hero-art" src="/hero-shield-india.png" width="640" height="480" alt="" aria-hidden="true" decoding="async" />
+      </div>
+      ${featureStrip()}
       <div class="input-card">
         <textarea id="msg" rows="5" maxlength="4000" placeholder="${esc(t("placeholder"))}" aria-label="${esc(t("placeholder"))}">${esc(state.text)}</textarea>
         <div class="input-row">
@@ -291,28 +410,45 @@
       <div class="chips">${Object.keys(EXAMPLES).map((k) => `<button class="chip-btn" data-ex="${k}" type="button">${esc(t(k))}</button>`).join("")}</div>
     </section>
     ${state.result ? verdictCard(state.result) : ""}
-    <section class="card lookup"><h2>${ico(ICON.search)} ${esc(t("lookupTitle"))}</h2><p class="muted small">${esc(t("lookupSub"))}</p>
-      <form id="lookupForm" class="lookup-row"><input id="lookupId" name="q" inputmode="text" autocomplete="off" placeholder="${esc(t("lookupPh"))}" maxlength="80"/><button class="btn btn-primary sm" type="submit">${esc(t("lookupBtn"))}</button></form>
-      ${state.lookup ? `<p class="lookup-res ${state.lookup.reports ? "id-hot" : ""}" id="lookupRes">${esc(state.lookup.msg)}</p>` : ""}</section>
+    ${lookupCard()}
     <section class="rules"><h2>${esc(t("rulesTitle"))}</h2><ol>${["r1", "r2", "r3", "r4", "r5"].map((k) => `<li>${esc(t(k))}</li>`).join("")}</ol></section>
     <a class="sos" href="tel:1930">${ico(ICON.phone)} ${esc(t("helpCall"))}</a>
     <p class="disclaimer">${esc(t("disclaimer"))}</p>`;
   }
 
   /* ---------- Trends / scam map ---------- */
-  const INDIA = [[68.2,23.7],[70.1,22.3],[70.0,20.9],[72.8,19.0],[73.4,16.0],[74.8,12.9],[76.3,9.5],[77.5,8.1],[78.2,8.9],[79.8,10.3],[80.3,13.1],[80.1,15.5],[82.3,16.6],[84.8,19.3],[86.9,20.8],[87.9,21.7],[88.9,21.6],[88.7,24.3],[88.1,24.9],[88.4,25.6],[89.8,25.9],[92.4,25.1],[91.7,24.0],[92.3,23.0],[92.6,21.9],[93.3,23.9],[94.2,23.9],[94.6,25.6],[95.2,26.6],[97.2,27.8],[96.6,28.8],[95.4,29.1],[94.2,29.3],[92.5,27.9],[91.6,27.8],[89.8,26.7],[88.8,27.4],[88.2,28.1],[88.0,26.5],[86.0,26.6],[84.0,27.4],[81.0,28.9],[80.1,28.8],[79.0,30.5],[78.8,31.2],[78.4,32.6],[79.5,33.0],[78.0,35.5],[77.0,35.6],[75.0,36.9],[74.5,37.0],[73.7,34.4],[74.4,32.8],[74.6,31.0],[73.9,29.9],[72.0,28.1],[70.3,27.9],[69.5,26.6],[70.0,25.4],[68.8,24.3]];
-  const P = (lon, lat) => [((lon - 67.5) * 10).toFixed(1), ((37.8 - lat) * 10).toFixed(1)];
+  // Label placement per city: [text-anchor, side, vertical] so neighbouring cities never collide.
+  // side: -1 left / 0 centred / 1 right of the pin; vertical: "a" above, "m" level, "b" below.
+  const CITY_LABEL = {
+    Delhi: ["middle", 0, "a"], Jaipur: ["end", -1, "m"], Lucknow: ["start", 1, "m"], Patna: ["start", 1, "m"],
+    Ahmedabad: ["start", -1, "a"], Indore: ["middle", 0, "b"], Kolkata: ["start", 1, "m"], Bhubaneswar: ["start", 1, "m"],
+    Mumbai: ["end", -1, "m"], Pune: ["middle", 0, "b"], Hyderabad: ["start", 1, "m"], Bengaluru: ["end", -1, "m"],
+    Chennai: ["start", 1, "m"], Kochi: ["end", -1, "m"], Guwahati: ["start", 1, "m"],
+  };
 
   function mapSvg(cities) {
+    const M = window.IndiaMap;
+    if (!M) return "";
     const max = Math.max(1, ...cities.map((c) => c.count));
-    const poly = INDIA.map(([a, b]) => P(a, b).join(",")).join(" ");
-    const bubbles = cities.filter((c) => CITY_COORDS[c.city]).map((c) => {
-      const [x, y] = P(CITY_COORDS[c.city].lon, CITY_COORDS[c.city].lat);
-      const r = 5 + 13 * Math.sqrt(c.count / max);
-      return `<g class="city"><circle cx="${x}" cy="${y}" r="${r.toFixed(1)}" class="${c.real ? "b-real" : "b-sample"}"><title>${esc(c.city)}: ${c.count}</title></circle>
-        ${c.count >= 3 || c.real ? `<text x="${x}" y="${(y - r - 2).toFixed(1)}" text-anchor="middle">${esc(c.city)} ${c.count}</text>` : ""}</g>`;
-    }).join("");
-    return `<svg viewBox="0 0 310 310" class="map" role="img" aria-label="Scam reports by city"><polygon points="${poly}" class="india"/>${bubbles}</svg>`;
+    const land = M.STATES.map(([, d]) => '<path d="' + d + '"/>').join("");
+    const pins = cities.filter((c) => CITY_COORDS[c.city]).slice()
+      .sort((p, q) => (p.real ? 1 : 0) - (q.real ? 1 : 0) || q.count - p.count) // big & sample first, real hotspots on top
+      .map((c) => {
+        const [x, y] = M.project(CITY_COORDS[c.city].lon, CITY_COORDS[c.city].lat).map((v) => +v.toFixed(1));
+        const r = 6 + 17 * Math.sqrt(c.count / max);
+        const tip = c.city + ": " + c.count + " " + t("reportsTotal") + (c.real ? " (" + c.real + " " + t("realReports") + ")" : "") + (c.topType ? " · " + t("mapTop") + ": " + t("t_" + c.topType) : "");
+        const [anchor, side, v] = CITY_LABEL[c.city] || ["middle", 0, "a"];
+        const lx = (x + side * (r + 4) + (anchor === "start" && side < 0 ? -18 : 0)).toFixed(1);
+        const ly = (v === "a" ? y - r - 6 : v === "b" ? y + r + 15 : y + 5).toFixed(1);
+        const label = c.count >= 3 || c.real ? '<text class="pin-label" x="' + lx + '" y="' + ly + '" text-anchor="' + anchor + '">' + esc(c.city) + " " + c.count + "</text>" : "";
+        return '<g class="pin ' + (c.real ? "pin-real" : "pin-sample") + '"><title>' + esc(tip) + "</title>" +
+          (c.real ? '<circle class="halo" cx="' + x + '" cy="' + y + '" r="' + (r + 7).toFixed(1) + '"/>' : "") +
+          '<circle class="dot" cx="' + x + '" cy="' + y + '" r="' + r.toFixed(1) + '"/><circle class="core" cx="' + x + '" cy="' + y + '" r="2.6"/>' + label + "</g>";
+      }).join("");
+    return '<div class="map-wrap"><svg viewBox="-46 0 ' + (M.W + 46) + " " + M.H + '" class="map" role="img" aria-label="' + esc(t("mapAria")) + '">' +
+      '<defs><g id="ssIndia">' + land + '</g></defs>' +
+      '<g class="land"><use href="#ssIndia" class="land-outline"/><use href="#ssIndia" class="land-fill"/></g>' + pins + "</svg></div>" +
+      '<ul class="map-legend" aria-label="legend"><li><i class="lg lg-real"></i>' + esc(t("mapReal")) + '</li><li><i class="lg lg-sample"></i>' + esc(t("mapSample")) + '</li><li><i class="lg lg-size"></i>' + esc(t("mapSize")) + "</li></ul>";
   }
 
   function viewTrends() {
@@ -326,7 +462,7 @@
       <p class="muted">${esc(t("trendsSub"))}</p>
       <p class="sample-note">${esc(t("sampleNote"))} ${esc(t("liveNote"))}</p>
       <div class="kpis"><div><b>${s.total}</b><span>${esc(t("reportsTotal"))}</span></div><div class="k-real"><b>${s.real}</b><span>${esc(t("realReports"))}</span></div><div class="k-sample"><b>${s.sample}</b><span>${esc(t("sampleReports"))}</span></div></div>
-      <div class="card">${mapSvg(s.byCity)}</div>
+      <div class="card map-card">${mapSvg(s.byCity)}</div>
       <div class="card"><h2>${esc(t("topScams"))}</h2>
         ${s.byType.map((x) => `<div class="hbar"><span>${esc(t("t_" + x.type))}</span><div><i style="width:${(x.count / maxT) * 100}%"></i></div><b>${x.count}</b></div>`).join("")}
       </div>
@@ -348,6 +484,7 @@
   function viewFamily() {
     return `
     <section>
+      <img class="family-art" src="/family-guide-india.png" width="800" height="450" alt="An Indian family checking a phone together, protected by a tricolour shield" decoding="async" />
       <h1 class="page-title">${esc(t("familyTitle"))}</h1>
       <p class="muted">${esc(t("familySub"))}</p>
       ${FAMILY_CARDS.map((c, i) => `
@@ -399,8 +536,10 @@
     const sb = $("#simpleBtn"); if (sb) { sb.setAttribute("aria-pressed", String(simple)); sb.title = t("simpleMode"); sb.textContent = simple ? "Aa+" : "Aa"; }
     const tb = $("#testBtn"); if (tb) { const on = testOn(); tb.setAttribute("aria-pressed", String(on)); tb.title = t("testMode"); tb.textContent = on ? "Test ON" : "Test"; }
     const chip = $("#syncChip");
-    chip.textContent = Api.online ? "CLOUD CONNECTED" : "OFFLINE MODE";
-    chip.className = "chip " + (Api.online ? "chip-ok" : "chip-muted");
+    // Before the first /health reply, don't claim OFFLINE MODE while the browser is online.
+    const cloud = Api.online || (!Api.checked && navigator.onLine !== false && Api.configured);
+    chip.textContent = cloud ? "CLOUD CONNECTED" : "OFFLINE MODE";
+    chip.className = "chip " + (cloud ? "chip-ok" : "chip-muted");
   }
 
   async function runCheck() {
@@ -425,6 +564,32 @@
     if (el.id === "qrBtn") {
       if (state.qrOn) { stopQr(); render(); return; }
       startQr(); return;
+    }
+    if (el.id === "lkPaste") {
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const v = (await navigator.clipboard.readText()).trim().slice(0, 300);
+          state.lkInput = v; const inp = $("#lookupId"); if (inp) inp.value = v; updateLookupLive(); return;
+        }
+      } catch {}
+      const inp = $("#lookupId"); if (inp) { inp.focus(); inp.placeholder = lk("pasteFail"); } return;
+    }
+    if (el.dataset.claim) {
+      state.claimedAs = state.claimedAs === el.dataset.claim ? "" : el.dataset.claim;
+      if (state.lookup && state.lookup.data && state.lookup.input === String(state.lkInput).trim()) { runLookup(); return; }
+      document.querySelectorAll("[data-claim]").forEach((b) => { const on = b.dataset.claim === state.claimedAs; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+      return;
+    }
+    if (el.id === "lkReportBtn" && state.lookup) { state.lookup.reportOpen = !state.lookup.reportOpen; state.lookup.disputeOpen = false; render(); return; }
+    if (el.id === "lkDisputeBtn" && state.lookup) { state.lookup.disputeOpen = !state.lookup.disputeOpen; state.lookup.reportOpen = false; render(); return; }
+    if (el.dataset.rtype && state.lookup && state.lookup.data) {
+      const L = state.lookup;
+      el.disabled = true;
+      const res = await Api.reportId(L.input, el.dataset.rtype, L.data.sub === "mobile" ? state.claimedAs : "");
+      L.reportOpen = false; L.reportErr = !res.ok;
+      L.reportMsg = !res.ok ? res.message : res.test ? lk("reportedTest") : res.where === "device" ? lk("reportedOffline") : lk("reportedThanks");
+      if (res.ok && res.result) L.data = res.result;
+      render(); return;
     }
     if (el.id === "speakBtn") { if (!speak(state.result)) el.textContent = t("noVoice"); return; }
     if (el.id === "alertCardBtn") {
@@ -496,12 +661,15 @@
   document.addEventListener("submit", async (e) => {
     if (e.target.id === "lookupForm") {
       e.preventDefault();
-      const id = String(new FormData(e.target).get("q") || "").trim();
-      const n = Detector.normalizeId(id);
-      if (!n) { state.lookup = { msg: t("lookupBad"), reports: 0 }; render(); return; }
-      const r = await Api.lookup(n.value);
-      state.lookup = !r ? { msg: t("lookupOffline"), reports: 0 } : { reports: r.reports, msg: (r.kind === "upi" ? "UPI " : t("ch_call") + " ") + r.masked + " — " + (r.reports ? t("reportedTimes").replace("{n}", r.reports) : t("notReported")) };
-      render(); const lv = $("#lookupId"); if (lv) lv.value = id; return;
+      state.lkInput = String(new FormData(e.target).get("q") || "").trim();
+      runLookup(); return;
+    }
+    if (e.target.id === "disputeForm" && state.lookup && state.lookup.data) {
+      e.preventDefault();
+      const L = state.lookup;
+      const r = await Api.dispute(L.input, String(new FormData(e.target).get("note") || "").trim());
+      L.disputeOpen = !r.ok && !r.offline ? true : false; L.disputeErr = !r.ok; L.disputeMsg = r.message;
+      render(); return;
     }
     if (e.target.id !== "reportForm") return;
     e.preventDefault();
@@ -514,29 +682,40 @@
     state.reportMsg = r.test ? t("testThanks") : r.where === "cloud" ? t("thanks") : t("thanksOffline");
     render();
   });
-  document.addEventListener("input", (e) => { if (e.target.id === "msg") state.text = e.target.value; });
+  function updateLookupLive() {
+    const b = $("#lkBadge"); if (b) b.innerHTML = badgeHtml(state.lkInput);
+    const c = $("#lkClaim"); if (c) c.hidden = !isMobile(state.lkInput);
+  }
+  document.addEventListener("input", (e) => {
+    if (e.target.id === "msg") state.text = e.target.value;
+    if (e.target.id === "lookupId") { state.lkInput = e.target.value; updateLookupLive(); }
+  });
+  // Screenshot / QR image -> text -> auto-check. Used by the Screenshot button and by images shared from Android.
+  async function analyzeImage(file) {
+    state.ocr = t("qrChecking"); render();
+    try {
+      const qr = await Qr.decodeFile(file);
+      if (qr && qr.trim()) {
+        state.text = qr.trim();
+        state.ocr = "QR";
+        state.result = null;
+        render();
+        runCheck();
+        return;
+      }
+    } catch { /* not a QR image — read it as a screenshot */ }
+    state.ocr = t("ocrLoading"); render();
+    try { const text = await Ocr.read(file, lang, (p) => { const s = $("#ocrStatus"); if (s) s.textContent = t("ocrLoading") + " " + Math.round(p * 100) + "%"; });
+      if (!text.trim()) throw new Error("empty");
+      state.text = text.trim(); state.ocr = state.text.slice(0, 80) + (state.text.length > 80 ? "…" : ""); state.result = null; render(); runCheck();
+    } catch { state.ocr = t("ocrFail"); render(); }
+  }
   document.addEventListener("change", async (e) => {
     if (e.target.id === "langSel") { lang = LANGS.includes(e.target.value) ? e.target.value : "en"; localStorage.setItem("ss_lang", lang); render(); return; }
     if (e.target.id === "ocrFile" && e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       e.target.value = "";
-      state.ocr = t("qrChecking"); render();
-      try {
-        const qr = await Qr.decodeFile(file);
-        if (qr && qr.trim()) {
-          state.text = qr.trim();
-          state.ocr = "QR";
-          state.result = null;
-          render();
-          runCheck();
-          return;
-        }
-      } catch { /* not a QR image — read it as a screenshot */ }
-      state.ocr = t("ocrLoading"); render();
-      try { const text = await Ocr.read(file, lang, (p) => { const s = $("#ocrStatus"); if (s) s.textContent = t("ocrLoading") + " " + Math.round(p * 100) + "%"; });
-        if (!text.trim()) throw new Error("empty");
-        state.text = text.trim(); state.ocr = state.text.slice(0, 80) + (state.text.length > 80 ? "…" : ""); state.result = null; render(); runCheck();
-      } catch { state.ocr = t("ocrFail"); render(); }
+      analyzeImage(file);
     }
   });
   // tap a highlight -> show its reason (tooltips don't work on touch screens)
@@ -630,7 +809,12 @@
     history.replaceState({}, "", location.pathname + location.hash);
   }
   Api.onStatus(render);
+  window.addEventListener("online", () => { Api.ping(); });
+  window.addEventListener("offline", () => { Api.ping(); });
   render();
   Api.ping();
   if (shared) runCheck();
+  if (typeof takeSharedImage === "function" && /[?&]shared_image=/.test(location.search)) {
+    takeSharedImage(location.search, window.caches, history, location).then((file) => { if (file) analyzeImage(file); });
+  }
 })();

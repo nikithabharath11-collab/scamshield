@@ -6,7 +6,7 @@ Team **SisOps** · Nikitha Bharath (team leader) & Nanditha Bharath · Techfest 
 
 > **✅  Live on AWS right now**
 >
-> App (HTTPS): https://xdcqn1cta0.execute-api.ap-south-1.amazonaws.com/
+> App (HTTPS): https://5q8f69mp69.execute-api.ap-south-1.amazonaws.com/
 >
 > API, same origin: /health · /analyze · /reports · /stats · /lookup
 >
@@ -14,7 +14,7 @@ Team **SisOps** · Nikitha Bharath (team leader) & Nanditha Bharath · Techfest 
 >
 > Demo video (2:50): https://drive.google.com/file/d/1kMb-RXf3IlDOzoTEb53AA-IGCTHp_2rv/view?usp=sharing
 >
-> Code: https://github.com/nikithabharath11-collab/scamshield
+> Code: https://github.com/nikithabharath11-collab/scamshield/tree/cursor/scamshield-v4-dea4
 
 ## 1. What we built
 
@@ -111,7 +111,7 @@ Everything is pay-per-use with no always-on servers, so idle cost is effectively
 
 | Suite | What it covers | Result |
 |---|---|---|
-| npm test (node --test) | Detector scam cases and false-positive guards, link analysis, handler routes and validation, report → stats round-trip, Bedrock-disabled path, detector copy parity; upgrade tests for Kannada/Tamil scam and genuine-OTP cases, highlight spans, phone/UPI extraction and masking, complaint summary, hashed counters + lookup (no raw ID written to disk), static-file serving | ✅ **40 / 40** pass |
+| npm test (node --test) | Detector scam cases and false-positive guards, link analysis, handler routes and validation, report → stats round-trip, Bedrock-disabled path, detector copy parity; upgrade tests for Kannada/Tamil scam and genuine-OTP cases, highlight spans, phone/UPI extraction and masking, complaint summary, hashed counters + lookup (no raw ID written to disk), TRAI number-series and UPI-handle intelligence, static-file serving | ✅ **87 / 87** pass |
 | scripts/e2e_upgrades.py (Playwright, 390×844) | Run **against the live AWS site**: Kannada UI + rules, Tamil UI + rules, highlight tooltips, one-tap report links + complaint copy, alert card PNG + wa.me link, Simple mode + voice, ID extraction + lookup, screenshot OCR → verdict | ✅ **8 / 8** pass |
 | scripts/screenshots.py (Playwright) | Happy path: check a message, submit a report, see it on the map, switch to Hindi, repeat with the API down (offline mode) | ✅ Online and offline, no JS errors |
 

@@ -8,11 +8,11 @@ Team **SisOps** · Nikitha Bharath (team leader) & Nanditha Bharath · Techfest 
 >
 > A free, no-login web app: paste a suspicious SMS, WhatsApp message, link or UPI ID (or upload a screenshot) and get a clear verdict — **Likely scam / Suspicious / Looks safe** — with the exact trigger words highlighted, the reasons in English, हिन्दी, ಕನ್ನಡ or தமிழ், and one-tap routes to **1930**, **cybercrime.gov.in** and **Sanchar Saathi Chakshu**.
 >
-> Live app: https://xdcqn1cta0.execute-api.ap-south-1.amazonaws.com/
+> Live app: https://5q8f69mp69.execute-api.ap-south-1.amazonaws.com/
 >
 > Demo video (2:50): https://drive.google.com/file/d/1kMb-RXf3IlDOzoTEb53AA-IGCTHp_2rv/view?usp=sharing
 >
-> Code: https://github.com/nikithabharath11-collab/scamshield
+> Code: https://github.com/nikithabharath11-collab/scamshield/tree/cursor/scamshield-v4-dea4
 
 ## 1. The problem: a five-second decision, made in panic
 
@@ -149,4 +149,4 @@ ScamShield is designed to **work alongside** the tools Indians already have, not
 
 - PIB, 11 Feb 2026 — MHA / I4C, Rajya Sabha (2025 complaints, losses and CFCFRMS savings): https://www.pib.gov.in/PressReleseDetailm.aspx?PRID=2226441
 - DoT / PIB, 5 Feb 2026 — Chakshu citizen inputs and disconnections: https://www.pib.gov.in/PressReleseDetailm.aspx?PRID=2223779
-- Sanchar Saathi / Chakshu: https://sancharsaathi.gov.in/sfc/ · National Cyber Crime Reporting Portal: https://cybercrime.gov.in · full source list and code: https://github.com/nikithabharath11-collab/scamshield
+- Sanchar Saathi / Chakshu: https://sancharsaathi.gov.in/sfc/ · National Cyber Crime Reporting Portal: https://cybercrime.gov.in · full source list and code: https://github.com/nikithabharath11-collab/scamshield/tree/cursor/scamshield-v4-dea4

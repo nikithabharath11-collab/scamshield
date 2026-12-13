@@ -4,7 +4,10 @@
  *   POST /analyze   {text}                  -> verdict, score, signals, advice
  *   POST /reports   {type, city, channel, score?} -> stores anonymous report
  *   GET  /stats                             -> trends (real reports + labelled sample data)
- *   GET  /lookup?id=<UPI ID or phone>       -> how many times it was reported (hashed, no raw IDs stored)
+ *   GET  /lookup?id=<UPI ID, phone, upi://pay link or SMS sender>[&claimedAs=bank|govt|delivery|other]
+ *                                           -> Red / Amber / Grey verdict: reports (hashed IDs only) + zero-report checks
+ *   POST /report    {id, type, deviceId, claimedAs?, city?} -> one-tap report of a number / UPI ID / sender
+ *   POST /dispute   {id, note?, deviceId}   -> "This is my number, I'm not a scammer"
  *   POST /explain   {text, lang}            -> optional Bedrock explanation (ENABLE_BEDROCK=true)
  */
 const crypto = require("crypto");
@@ -12,6 +15,7 @@ const { analyze, extractIds, normalizeId, maskId, SCAM_TYPES } = require("./dete
 const { SAMPLE_REPORTS } = require("./sample-reports.js");
 const { computeStats } = require("./stats.js");
 const { makeStore } = require("./store.js");
+const IdIntel = require("./idintel.js");
 
 const store = makeStore();
 const CHANNELS = ["sms", "whatsapp", "call", "link", "email", "other"];
@@ -89,8 +93,34 @@ function rateLimited(ip) {
 }
 
 const idHash = (n) => crypto.createHmac("sha256", process.env.ID_SALT || "scamshield-ids-v1").update(n.kind + ":" + n.value).digest("hex").slice(0, 40);
-async function idReports(ids) {
-  return Promise.all(ids.slice(0, 5).map(async (n) => ({ kind: n.kind, masked: maskId(n), ...(await store.getId(idHash(n))) })));
+// Anonymous device ID (random UUID from the browser) or the network address -> one-way hash. Never stored raw.
+function reporterHash(b, event) {
+  const dev = String((b && b.deviceId) || headerMap(event)["x-device-id"] || "").replace(/[^A-Za-z0-9-]/g, "").slice(0, 64);
+  const src = dev.length >= 8 ? "dev:" + dev : "ip:" + clientIp(event);
+  return crypto.createHash("sha256").update((process.env.ID_SALT || "scamshield-ids-v1") + "|reporter|" + src).digest("hex").slice(0, 32);
+}
+const REPORT_MAX = 5, REPORT_WINDOW = 24 * 3600 * 1000;
+const LIMIT_MSG = "You've reached the limit of 5 reports in 24 hours from this device. Thank you for helping keep others safe — please try again tomorrow.";
+async function lookupInfo(n, claimedAs) {
+  const intel = IdIntel.inspect(n, { claimedAs });
+  let stored = { reports: 0 };
+  try { stored = await store.getId(idHash(n)); } catch (e) { console.error("id lookup failed", e && e.message); }
+  const r = IdIntel.mergeRep(stored, IdIntel.sampleFor(n));
+  const v = IdIntel.verdict(intel, r);
+  return {
+    kind: n.kind, sub: n.sub, badge: intel.badge, label: intel.label, masked: intel.masked,
+    reports: r.reports, distinctReporters: r.distinctReporters, topType: r.topType, lastReportedAt: r.lastReportedAt,
+    cities: r.cities, disputes: r.disputes, sample: r.sample,
+    verdictLevel: v.level, title: v.title, headline: v.headline, reasons: v.reasons, info: v.info, advice: v.advice, notes: v.notes,
+    link: intel.link ? { pn: intel.link.pn, am: intel.link.am } : null,
+  };
+}
+async function idReports(ids, text) {
+  const claim = IdIntel.inferClaim(text);
+  return Promise.all(ids.slice(0, 5).map(async (x) => {
+    const n = IdIntel.normalize(x.raw || x.value);
+    return n ? lookupInfo(n, claim) : { kind: x.kind, masked: maskId(x), reports: 0, verdictLevel: "grey" };
+  }));
 }
 
 // ---- Static frontend over HTTPS (used while CloudFront is unavailable) ----
@@ -219,10 +249,10 @@ exports.handler = async (event) => {
         const hint = await withTimeout(bedrockGray(text, result), 2500);
         if (hint) result = mergeBedrock(result, hint);
       }
-      const ids = extractIds(text);
+      const ids = [...extractIds(text), ...IdIntel.extractForeign(text)];
       result.ids = ids.map((n) => ({ kind: n.kind, value: n.value, span: [n.start, n.end] }));
       if (testMode) result.idReports = [];
-      else { try { result.idReports = await idReports(ids); } catch (e) { console.error("id lookup failed", e && e.message); result.idReports = []; } }
+      else { try { result.idReports = await idReports(ids, text); } catch (e) { console.error("id lookup failed", e && e.message); result.idReports = []; } }
       return json(200, result);
     }
 
@@ -238,12 +268,15 @@ exports.handler = async (event) => {
       const idem = String(headerMap(event)["x-idempotency-key"] || b.clientReportId || "").slice(0, 80);
       if (idem && reportMemo.has(ip + ":" + idem)) return json(201, reportMemo.get(ip + ":" + idem));
       if (rateLimited(ip)) return json(429, { error: "too many reports from this network, try again shortly" });
+      const reporter = reporterHash(b, event);
+      const quota = await store.takeQuota(reporter, REPORT_MAX, REPORT_WINDOW);
+      if (!quota.ok) return json(429, { error: "rate_limited", message: LIMIT_MSG, retryAt: quota.retryAt });
       await store.add(report);
       // optional: suspect UPI IDs / phone numbers from the message -> pseudonymous counters (hash only)
-      const ids = [...new Map((Array.isArray(b.ids) ? b.ids : []).slice(0, 5).map((x) => normalizeId(x)).filter(Boolean).map((n) => [n.kind + n.value, n])).values()];
+      const ids = [...new Map((Array.isArray(b.ids) ? b.ids : []).slice(0, 5).map((x) => normalizeId(x) || IdIntel.normalize(x)).filter(Boolean).map((n) => [n.kind + n.value, n])).values()];
       const counted = [];
       for (const n of ids) {
-        try { counted.push({ kind: n.kind, masked: maskId(n), ...(await store.bumpId(idHash(n), n.kind)) }); }
+        try { counted.push({ kind: n.kind, masked: IdIntel.mask(n), ...(await store.bumpId(idHash(n), n.kind, { type, city, reporter })) }); }
         catch (e) { console.error("id count failed", e && e.message); } // never lose the report itself
       }
       const saved = { ...report, ids: counted, stored: true };
@@ -257,11 +290,40 @@ exports.handler = async (event) => {
     }
 
     if (route === "/lookup" && (method === "GET" || method === "POST")) {
-      const raw = method === "GET" ? (event.queryStringParameters || {}).id : (parse(event) || {}).id;
-      const n = normalizeId(raw);
-      if (!n) return json(400, { error: "enter a UPI ID (name@bank) or a 10-digit Indian mobile number" });
-      const c = await store.getId(idHash(n));
-      return json(200, { kind: n.kind, masked: maskId(n), reports: c.reports, lastReportedAt: c.lastAt });
+      const q = method === "GET" ? (event.queryStringParameters || {}) : (parse(event) || {});
+      const n = IdIntel.normalize(q.id);
+      if (!n) return json(400, { error: "enter a phone number, a UPI ID (name@bank), a upi://pay link or an SMS sender like VM-SBIBNK-S" });
+      return json(200, await lookupInfo(n, String(q.claimedAs || "")));
+    }
+
+    if (method === "POST" && route === "/report") {
+      const b = parse(event); if (!b) return json(400, { error: "bad json" });
+      const n = IdIntel.normalize(b.id);
+      if (!n) return json(400, { error: "enter a phone number, UPI ID or SMS sender to report" });
+      if (n.sub === "helpline") return json(400, { error: "official helplines cannot be reported" });
+      const type = SCAM_TYPES.includes(b.type) ? b.type : "other";
+      const city = clean(b.city, 40);
+      if (isTestMode(event, b)) return json(200, { ok: true, test: true, stored: false, ...(await lookupInfo(n, String(b.claimedAs || ""))) });
+      if (rateLimited(clientIp(event))) return json(429, { error: "rate_limited", message: LIMIT_MSG });
+      const reporter = reporterHash(b, event);
+      const quota = await store.takeQuota(reporter, REPORT_MAX, REPORT_WINDOW);
+      if (!quota.ok) return json(429, { error: "rate_limited", message: LIMIT_MSG, retryAt: quota.retryAt });
+      await store.bumpId(idHash(n), n.kind, { type, city, reporter });
+      return json(201, { ok: true, stored: true, remaining: Math.max(0, REPORT_MAX - quota.count), ...(await lookupInfo(n, String(b.claimedAs || ""))) });
+    }
+
+    if (method === "POST" && route === "/dispute") {
+      const b = parse(event); if (!b) return json(400, { error: "bad json" });
+      const n = IdIntel.normalize(b.id);
+      if (!n) return json(400, { error: "enter the phone number, UPI ID or sender you want to dispute" });
+      const note = clean(b.note, 300);
+      if (isTestMode(event, b)) return json(200, { ok: true, test: true, stored: false, masked: IdIntel.mask(n) });
+      const quota = await store.takeQuota("dispute:" + reporterHash(b, event), 3, REPORT_WINDOW);
+      if (!quota.ok) return json(429, { error: "rate_limited", message: "You've already sent 3 disputes in 24 hours. We'll review them — please try again tomorrow." });
+      const id = (globalThis.crypto?.randomUUID?.() || Date.now().toString(36));
+      await store.addDispute(idHash(n), n.kind, { id, note });
+      return json(201, { ok: true, stored: true, masked: IdIntel.mask(n), disputeId: id,
+        message: "Dispute recorded for " + IdIntel.mask(n) + ". It is shown next to the reports and reviewed. A number is only marked 'Known scam' after 3 or more different people report it, every report expires automatically after 180 days, and one device can report at most 5 times a day." });
     }
 
     if (method === "POST" && route === "/explain") {

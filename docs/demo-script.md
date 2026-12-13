@@ -4,7 +4,7 @@
 **Readers:** Nikitha Bharath (and Nanditha Bharath)
 **Target length:** about 2:40 when read at a natural pace (380 words)
 **Hard limit:** keep the finished video under 3:00
-**Live app:** https://xdcqn1cta0.execute-api.ap-south-1.amazonaws.com/
+**Live app:** https://5q8f69mp69.execute-api.ap-south-1.amazonaws.com/
 
 Read as if you are talking to a friend. First person, plain words. Pause half a second at each numbered break. If you record one continuous file, those pauses help us line up the pictures. You can also send one voice note per segment.
 
