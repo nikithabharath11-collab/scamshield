@@ -24,16 +24,16 @@ Round 1 submission · everything a judge needs, on one page.
 
 | Deliverable | Link | Notes |
 |---|---|---|
-| 🌐 Live prototype | https://xdcqn1cta0.execute-api.ap-south-1.amazonaws.com/ | HTTPS · AWS ap-south-1 (Mumbai) · live through Demo Day, 17 Dec 2026 |
+| 🌐 Live prototype | https://5q8f69mp69.execute-api.ap-south-1.amazonaws.com/ | HTTPS · AWS ap-south-1 (Mumbai) · live through Demo Day, 17 Dec 2026 |
 | 🎬 Demo video | https://drive.google.com/file/d/1kMb-RXf3IlDOzoTEb53AA-IGCTHp_2rv/view?usp=sharing | 2:50 (under 3 minutes); anyone with the link can view |
-| 💻 Code repository | https://github.com/nikithabharath11-collab/scamshield | Public; README, SAM template, tests, docs and diagrams |
-| 📁 Google Drive folder | https://drive.google.com/drive/folders/1xPUgwIGBCAc6lyD74moKxIY2ljC-ZG6L | This submission pack |
+| 💻 Code repository | https://github.com/nikithabharath11-collab/scamshield/tree/cursor/scamshield-v4-dea4 | Public; README, SAM template, tests, docs and diagrams |
+| 📁 Google Drive folder | https://drive.google.com/drive/folders/1_Ly7w8iTrELiIJLluge0enxgecvvG__4 | This submission pack |
 
 ## How to review in 3 minutes
 
 ![3-minute review path](diagrams/09-review-in-3-min.png)
 
-1. **0:00 – 0:30 · Open the live app** (https://xdcqn1cta0.execute-api.ap-south-1.amazonaws.com/) on a phone or laptop. Under *Try an example*, tap **KYC block**; the check runs straight away (or paste any message and tap **Check message**).
+1. **0:00 – 0:30 · Open the live app** (https://5q8f69mp69.execute-api.ap-south-1.amazonaws.com/) on a phone or laptop. Under *Try an example*, tap **KYC block**; the check runs straight away (or paste any message and tap **Check message**).
 2. **0:30 – 1:15 · Read the verdict.** Expect 🚨 *Likely scam* with a 0–100 score. Tap a highlighted word to see why it was flagged, then scroll to *What to do now* and the one-tap **Call 1930** / **cybercrime.gov.in** buttons.
 3. **1:15 – 1:45 · Try it as our users would.** Tap the **ಕನ್ನಡ ಉದಾಹರಣೆ** or **தமிழ் உதாரணம்** example and switch the language menu to match; turn on Simple mode and press 🔊 Read aloud. For contrast, the **Real OTP SMS** example comes back ✅ *Looks safe*.
 4. **1:45 – 2:30 · Check the AWS build.** Open the **Build Summary**: the architecture, /analyze sequence, detection pipeline and privacy diagrams, plus the Free Tier cost table and test results.

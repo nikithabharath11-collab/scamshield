@@ -52,7 +52,7 @@ The PDF “Get started” Step 4 also says: “you will need to paste your **Bui
 
 The public folder already used for this is:
 
-`https://drive.google.com/drive/folders/1xPUgwIGBCAc6lyD74moKxIY2ljC-ZG6L`
+`https://drive.google.com/drive/folders/1_Ly7w8iTrELiIJLluge0enxgecvvG__4`
 
 Anyone-with-the-link can view. Before submitting, confirm the folder still holds the current Idea Brief, Build Summary, Submission Links / cover sheet, and the **v2 demo video** (not the OLD v1 file). The idea-brief file in the repo still cites 2024 I4C figures; prefer the 2025 PIB figures in the texts below if you update that Drive doc.
 
@@ -63,7 +63,7 @@ Anyone-with-the-link can view. Before submitting, confirm the folder still holds
 Copy this into **Submission URL** (button: **Submission Link**). Official field name: verified.
 
 ```
-https://drive.google.com/drive/folders/1xPUgwIGBCAc6lyD74moKxIY2ljC-ZG6L
+https://drive.google.com/drive/folders/1_Ly7w8iTrELiIJLluge0enxgecvvG__4
 ```
 
 Do not paste the app URL or the video file URL into this box. Those belong *inside* the folder (cover sheet + video file).
@@ -101,16 +101,16 @@ Team ID: TM-6B0AB54DE66
 Leader competition ID: AWS-4236025074F7
 
 Live prototype URL (HTTPS, AWS ap-south-1, stays up through Demo Day 17 Dec 2026):
-https://xdcqn1cta0.execute-api.ap-south-1.amazonaws.com/
+https://5q8f69mp69.execute-api.ap-south-1.amazonaws.com/
 
 Demo video (2:50, under 3 minutes; anyone with the link can view in Chrome):
 https://drive.google.com/file/d/1kMb-RXf3IlDOzoTEb53AA-IGCTHp_2rv/view?usp=sharing
 
 Code repository (public):
-https://github.com/nikithabharath11-collab/scamshield
+https://github.com/nikithabharath11-collab/scamshield/tree/cursor/scamshield-v4-dea4
 
 Google Drive folder (this submission pack):
-https://drive.google.com/drive/folders/1xPUgwIGBCAc6lyD74moKxIY2ljC-ZG6L
+https://drive.google.com/drive/folders/1_Ly7w8iTrELiIJLluge0enxgecvvG__4
 
 Idea (short):
 ScamShield is a free, no-login web app that helps Indian families check a suspicious SMS, WhatsApp message, link, UPI ID or screenshot in seconds. It returns a plain-language verdict in English, Hindi, Kannada or Tamil, highlights the words that triggered the result, and gives one-tap next steps to 1930, cybercrime.gov.in and Sanchar Saathi Chakshu. It is deployed on the AWS Free Tier in Mumbai and also works offline in the browser.
@@ -154,7 +154,7 @@ ScamShield is a free, mobile-first web app. Anyone pastes an SMS, WhatsApp text,
 
 Users can look up whether a UPI ID or phone number has already been reported (stored only as a salted HMAC-SHA256 hash, never in raw form), share a bilingual WhatsApp warning card with family, use a large-type Simple mode with read-aloud for elders, and file an anonymous report that feeds a city-level scam map. The same detector also runs in the browser, so the app still works offline on patchy 2G or 4G. There is no login, and message text is never stored.
 
-The live prototype is on the AWS Free Tier in ap-south-1 (Mumbai): https://xdcqn1cta0.execute-api.ap-south-1.amazonaws.com/
+The live prototype is on the AWS Free Tier in ap-south-1 (Mumbai): https://5q8f69mp69.execute-api.ap-south-1.amazonaws.com/
 ```
 
 ### Idea brief (full, official deliverable)
@@ -178,9 +178,9 @@ Paste an SMS, WhatsApp text, link or UPI ID, or upload a screenshot. A rule-base
 4. Impact
 The cheapest fraud to fight is the one that never happens. A transparent check breaks the urgency script before money moves, and every “Likely scam” result points to the official systems that already freeze payments and cut numbers. The app is free, works on any phone browser, speaks four Indian languages, and stays usable on patchy networks because the detector also runs on the device. It is deployed on the AWS Free Tier in Mumbai, so cost stays near zero at rest and can absorb a spike without new servers.
 
-Live prototype: https://xdcqn1cta0.execute-api.ap-south-1.amazonaws.com/
+Live prototype: https://5q8f69mp69.execute-api.ap-south-1.amazonaws.com/
 Demo video (2:50): https://drive.google.com/file/d/1kMb-RXf3IlDOzoTEb53AA-IGCTHp_2rv/view?usp=sharing
-Code: https://github.com/nikithabharath11-collab/scamshield
+Code: https://github.com/nikithabharath11-collab/scamshield/tree/cursor/scamshield-v4-dea4
 ```
 
 ### AWS services used / Build summary (short paste)
@@ -231,7 +231,7 @@ First, every verdict is explainable: the user sees the exact words and links tha
 - Word limit: none published. This paste is **112 words**.
 
 ```
-The prototype is live now at https://xdcqn1cta0.execute-api.ap-south-1.amazonaws.com/ on the AWS Free Tier in ap-south-1 (Mumbai). The stack is Amazon S3, Amazon API Gateway HTTP API, AWS Lambda (Node.js, arm64) and Amazon DynamoDB, described as infrastructure as code in AWS SAM, with CloudWatch error logs and Amazon Bedrock behind a flag that stays off. CloudFront is already in the template and will replace the API Gateway front door once account verification completes; the HTTPS app is already publicly reachable without it. Forty automated tests and eight Playwright checks pass against the live site, including Kannada and Tamil flows, lookup, OCR, Simple mode, and the offline fallback. Message text is never stored or logged.
+The prototype is live now at https://5q8f69mp69.execute-api.ap-south-1.amazonaws.com/ on the AWS Free Tier in ap-south-1 (Mumbai). The stack is Amazon S3, Amazon API Gateway HTTP API, AWS Lambda (Node.js, arm64) and Amazon DynamoDB, described as infrastructure as code in AWS SAM, with CloudWatch error logs and Amazon Bedrock behind a flag that stays off. CloudFront is already in the template and will replace the API Gateway front door once account verification completes; the HTTPS app is already publicly reachable without it. 87/87 automated tests and eight Playwright checks pass against the live site, including Kannada and Tamil flows, lookup, OCR, Simple mode, and the offline fallback. Message text is never stored or logged.
 ```
 
 ### Demo & Storytelling (evaluation criterion, 20%)
@@ -251,10 +251,10 @@ Title of the file in Drive: ScamShield demo v2 (final).mp4 · Runtime: 2 minutes
 
 | Deliverable | Official name verified? | Paste value |
 |---|---|---|
-| Live prototype / working project URL | **Yes** — PDF: “Live Prototype”; FAQ: “live working prototype URL” | `https://xdcqn1cta0.execute-api.ap-south-1.amazonaws.com/` |
+| Live prototype / working project URL | **Yes** — PDF: “Live Prototype”; FAQ: “live working prototype URL” | `https://5q8f69mp69.execute-api.ap-south-1.amazonaws.com/` |
 | Demo video | **Yes** — PDF/FAQ: “demo video” under 3 minutes | `https://drive.google.com/file/d/1kMb-RXf3IlDOzoTEb53AA-IGCTHp_2rv/view?usp=sharing` |
-| Code repository | **Yes** — PDF/FAQ: “code repository”; public repo encouraged | `https://github.com/nikithabharath11-collab/scamshield` |
-| Google Drive folder | **Yes** — PDF: paste this in the ‘Submission Link’ field | `https://drive.google.com/drive/folders/1xPUgwIGBCAc6lyD74moKxIY2ljC-ZG6L` |
+| Code repository | **Yes** — PDF/FAQ: “code repository”; public repo encouraged | `https://github.com/nikithabharath11-collab/scamshield/tree/cursor/scamshield-v4-dea4` |
+| Google Drive folder | **Yes** — PDF: paste this in the ‘Submission Link’ field | `https://drive.google.com/drive/folders/1_Ly7w8iTrELiIJLluge0enxgecvvG__4` |
 | Submission URL (the only portal box) | **Yes** — portal label **Submission URL** | Same Drive folder URL as the row above |
 
 ---
