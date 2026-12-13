@@ -129,7 +129,8 @@ select,input{font:inherit;font-size:16px;padding:10px;border:1px solid var(--lin
 .map{width:100%;height:auto;display:block}
 .map .land{filter:drop-shadow(0 3px 5px rgba(15,61,62,.28))}
 .map .land-outline{fill:#0F3D3E;stroke:#0F3D3E;stroke-width:3.4;stroke-linejoin:round}
-.map .land-fill{fill:#FBF3E4;stroke:#fff;stroke-width:1.1;stroke-linejoin:round}
+.map .land-fill{fill:#F7EBD5;stroke:#5B7B7C;stroke-width:1.5;stroke-linejoin:round;transition:fill .15s ease}
+.map .land-fill:hover{fill:#F0DCBA}
 .map .pin .dot{stroke-width:2;paint-order:stroke}
 .map .pin-sample .dot{fill:rgba(71,85,105,.42);stroke:#475569}
 .map .pin-real .dot{fill:rgba(239,68,68,.78);stroke:#B91C1C}
